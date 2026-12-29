@@ -1,0 +1,10 @@
+# Reference screenshots supplied for design work — third-party visual material,
+# not ours to redistribute.
+variants/*/ref-*.jpg
+
+# Duplicated runtime copies; the originals live in dashboard/
+variants/*/data.js
+variants/*/charts.js
+
+node_modules/
+.DS_Store

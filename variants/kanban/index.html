@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gotong — Care Operations</title>
+<meta name="claude:search" content="A care-operations board for Active Ageing Centre staff in Singapore. Residents living alone are ranked on a kanban board by how urgently they need a visit, with a confidence score and plain-English reasoning for every card. Separate boards track the AI agent's case pipeline, the day's visit round, sensor servicing, block gateways and the shift's alert load. Demo data only.">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="viz-root">
+  <div class="shell" id="shell">
+
+    <!-- narrow icon rail: the reference's left nav. Every item is a destination;
+         labels appear on hover/focus and are always present to assistive tech. -->
+    <nav class="rail" id="rail" aria-label="Sections">
+      <span class="rail-logo" aria-hidden="true"><svg class="ico" viewBox="0 0 16 16"><path d="M8 2.1l4.6 1.7v4c0 3-2 5-4.6 6.1C5.4 12.8 3.4 10.8 3.4 7.8v-4z"/><path d="M5.9 8.1l1.5 1.5 2.7-3.1"/></svg></span>
+      <div id="railBtns" style="display:flex;flex-direction:column;gap:4px;align-items:center"></div>
+      <span class="rail-spacer"></span>
+      <button class="rail-btn" id="themeBtn" type="button"><span class="rail-label"></span></button>
+    </nav>
+
+    <div class="main">
+      <div class="chrome">
+      <header class="topbar">
+        <h1>Gotong <span class="brand-dot">·</span> Care Operations</h1>
+        <label class="searchbox">
+          <svg class="ico ico--sm" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7.2" cy="7.2" r="4.4"/><path d="M10.5 10.5l3 3"/></svg>
+          <span class="sr-only">Search residents by name, unit, block or reason</span>
+          <input id="q" type="search" placeholder="Search residents, units, blocks…" autocomplete="off">
+        </label>
+        <div class="topbar-right">
+          <span class="freshness" id="freshness"></span>
+          <span class="who"><span class="mono mono--sm" id="opMono" aria-hidden="true"></span><span id="opName"></span></span>
+        </div>
+      </header>
+
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Views"></nav>
+
+      <div class="toolbar">
+        <div class="view-head">
+          <h2 id="viewTitle"></h2>
+          <p id="viewSub"></p>
+        </div>
+        <label class="pill" for="blockSel">
+          <svg class="ico ico--sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 13.4V4.2L8 1.9l5.2 2.3v9.2"/><path d="M6.2 13.4v-3.2h3.6v3.2"/></svg>
+          <span class="sr-only">Filter by block</span>
+          <select id="blockSel"></select>
+        </label>
+        <button class="pill" id="unreadBtn" type="button" aria-pressed="false">
+          <svg class="ico ico--sm" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 7.3v3.4M8 5.1v.1"/></svg>
+          Not yet reviewed
+        </button>
+        <button class="pill pill--accent" id="logBtn" type="button">
+          <svg class="ico ico--sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.4v9.2M3.4 8h9.2"/></svg>
+          Log a contact
+        </button>
+      </div>
+
+      <section class="metrics" id="metrics" aria-label="Queue at a glance"></section>
+      </div>
+
+      <div class="scrollwrap" id="scrollwrap">
+        <section class="panel" id="panel" role="tabpanel" tabindex="0"></section>
+        <div class="panelfoot"><p class="foot-note" id="footNote"></p></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="sr-only" id="live" role="status" aria-live="polite"></p>
+
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+    <div class="sheet-card" id="sheetCard"></div>
+  </div>
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <div class="modal-card" id="modalCard"></div>
+  </div>
+</div>
+
+<script type="module">
+import { META, SENIORS, DEVICES, BLOCKS, GATEWAYS } from './data.js';
+import { baselineSpark, declineIndexChart, sensorConditionChart, miniTrend, tableView, tableViewFor } from './charts.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- icons: one monochrome set, stroked, inherits colour ---------- */
+const ICONS = {
+  board:'<path d="M2.8 3.2h3.1v9.6H2.8z"/><path d="M6.9 3.2H10v6.4H6.9z"/><path d="M11 3.2h2.2v9.6H11z"/>',
+  check:'<rect x="2.6" y="2.6" width="10.8" height="10.8" rx="3"/><path d="M5.4 8.2l1.9 1.9 3.3-3.8"/>',
+  flow:'<rect x="1.8" y="5.4" width="4.3" height="5.2" rx="1.4"/><rect x="9.9" y="5.4" width="4.3" height="5.2" rx="1.4"/><path d="M6.4 8h3.2"/>',
+  pin:'<path d="M8 14s4.3-4.1 4.3-7.3A4.3 4.3 0 0 0 3.7 6.7C3.7 9.9 8 14 8 14z"/><circle cx="8" cy="6.6" r="1.7"/>',
+  chip:'<rect x="4.8" y="4.8" width="6.4" height="6.4" rx="1.6"/><path d="M6.4 2.4v2.4M9.6 2.4v2.4M6.4 11.2v2.4M9.6 11.2v2.4M2.4 6.4h2.4M2.4 9.6h2.4M11.2 6.4h2.4M11.2 9.6h2.4"/>',
+  blocks:'<path d="M2.8 13.4V4.2L8 1.9l5.2 2.3v9.2"/><path d="M6.2 13.4v-3.2h3.6v3.2"/><path d="M6.2 6.1h1.2M8.6 6.1h1.2M6.2 8.2h1.2M8.6 8.2h1.2"/>',
+  gauge:'<path d="M2.4 11.6a5.6 5.6 0 1 1 11.2 0"/><path d="M8 11.6l2.6-3.2"/>',
+  clock:'<circle cx="8" cy="8" r="5.5"/><path d="M8 4.9v3.3l2.1 1.2"/>',
+  dots:'<circle cx="3.4" cy="8" r="1.15" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.15" fill="currentColor" stroke="none"/><circle cx="12.6" cy="8" r="1.15" fill="currentColor" stroke="none"/>',
+  x:'<path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/>',
+  flag:'<path d="M4.2 14V2.6"/><path d="M4.2 3.3h7.4l-1.7 2.5 1.7 2.5H4.2"/>',
+  flagFill:'<path d="M4.2 14V2.6"/><path d="M4.2 3.3h7.4l-1.7 2.5 1.7 2.5H4.2z" fill="currentColor"/>',
+  spark:'<path d="M2.2 10.8l3.2-3.6 2.6 2 4.8-5.4"/><path d="M12.8 3.8h-2.8M12.8 3.8v2.8"/>',
+  shield:'<path d="M8 2.1l4.6 1.7v4c0 3-2 5-4.6 6.1C5.4 12.8 3.4 10.8 3.4 7.8v-4z"/>',
+  moon:'<path d="M13 9.6A5.6 5.6 0 0 1 6.4 3 5.6 5.6 0 1 0 13 9.6z"/>',
+  sun:'<circle cx="8" cy="8" r="3"/><path d="M8 1.7v1.5M8 12.8v1.5M14.3 8h-1.5M3.2 8H1.7M12.45 3.55l-1.05 1.05M4.6 11.4l-1.05 1.05M12.45 12.45l-1.05-1.05M4.6 4.6L3.55 3.55"/>',
+  user:'<circle cx="8" cy="5.8" r="2.6"/><path d="M3.4 13.4a4.6 4.6 0 0 1 9.2 0"/>',
+  wrench:'<path d="M12.4 2.6l-2 2 1.1 1.1 2-2a3.3 3.3 0 0 1-4.3 4.2l-4.4 4.4a1.3 1.3 0 0 1-1.9-1.9l4.4-4.4A3.3 3.3 0 0 1 12.4 2.6z"/>',
+  bolt:'<path d="M8.9 1.8L3.6 9.1h3.6l-.9 5.1 5.3-7.3H8z"/>',
+  info:'<circle cx="8" cy="8" r="5.6"/><path d="M8 7.3v3.4M8 5.1v.1"/>',
+  up:'<path d="M8 12.6V3.6M4.4 7.2L8 3.6l3.6 3.6"/>',
+  down:'<path d="M8 3.4v9M4.4 8.8L8 12.4l3.6-3.6"/>',
+  note:'<path d="M3.4 2.8h9.2v10.4H3.4z"/><path d="M5.8 5.9h4.4M5.8 8.2h4.4M5.8 10.5h2.6"/>',
+  plus:'<path d="M8 3.4v9.2M3.4 8h9.2"/>',
+  eye:'<path d="M1.6 8S4.1 3.9 8 3.9 14.4 8 14.4 8 11.9 12.1 8 12.1 1.6 8 1.6 8z"/><circle cx="8" cy="8" r="1.8"/>',
+  undo:'<path d="M3.2 7.2h7a3.4 3.4 0 1 1 0 6.8H6.4"/><path d="M5.6 4.4L2.9 7.2l2.7 2.8"/>'
+};
+const ic = (n, cls) => `<svg class="ico${cls ? ' ' + cls : ''}" viewBox="0 0 16 16" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+
+/* ---------- people ---------- */
+/* Pronouns follow the resident's own title. Mdm -> she, Mr -> he, anything
+   else -> they. Every sentence this page writes about a resident runs through
+   here; nothing is hard-coded. */
+const titleOf = n => /^(mdm|mrs|ms|miss)\b/i.test(String(n).trim()) ? 'f'
+                   : /^mr\b/i.test(String(n).trim()) ? 'm' : 'n';
+const PRON = { f:{s:'she',o:'her',p:'her'}, m:{s:'he',o:'him',p:'his'}, n:{s:'they',o:'them',p:'their'} };
+const P = n => PRON[titleOf(n)];
+const Cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+const PARTICLE = /^(bin|binte|bte|b\.|a\/l|a\/p|s\/o|d\/o)$/i;
+function initials(name){
+  const parts = String(name).replace(/^(Mdm|Mr|Mrs|Ms|Miss|Dr)\s+/i, '').split(/\s+/).filter(w => w && !PARTICLE.test(w));
+  const a = parts[0] || '', b = parts.length > 1 ? parts[parts.length - 1] : '';
+  return ((a[0] || '') + (b[0] || '')).toUpperCase();
+}
+
+/* ---------- urgency: four alarm priorities + one resting state ----------
+   Icon + word + colour on every chip; colour alone never carries it. Only
+   "Dispatch now" is allowed a saturated fill, and red appears nowhere else. */
+const URG = {
+  critical:{rank:4, chip:'chip--critical', icon:'flagFill', col:'col--critical'},
+  high:    {rank:3, chip:'chip--high',     icon:'flag',     col:'col--high'},
+  medium:  {rank:2, chip:'chip--medium',   icon:'flag',     col:'col--medium'},
+  low:     {rank:1, chip:'chip--low',      icon:'flag',     col:'col--low'},
+  none:    {rank:0, chip:'chip--none',     icon:'flag',     col:'col--none'}
+};
+const ORDER = ['critical','high','medium','low','none'];
+const LABEL = {};
+ORDER.forEach(k => { const s = SENIORS.find(x => x.urgency === k); LABEL[k] = s ? s.urgencyLabel : k; });
+const urgChip = (s, lg) => `<span class="chip ${URG[s.urgency].chip}${lg ? ' chip--lg' : ''}">${ic(URG[s.urgency].icon,'ico--sm')}${esc(s.urgencyLabel)}</span>`;
+
+/* ---------- time: a shift is hours long, so every relative time keeps moving ---------- */
+const BOOT = Date.now();
+const elapsedMin = () => Math.floor((Date.now() - BOOT) / 60000);
+function hoursSince(stamp){
+  if (!stamp) return undefined;
+  const rel = /^(\d+)\s*(min|minute|hr|hour|day)s?\s+ago$/i.exec(String(stamp).trim());
+  if (rel){
+    const n = +rel[1], u = rel[2].toLowerCase();
+    return (u.startsWith('min') ? n/60 : u.startsWith('day') ? n*24 : n) + elapsedMin()/60;
+  }
+  const m = /(\d{1,2})\s+(\w{3})/.exec(stamp);
+  if (!m) return undefined;
+  const MON = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+  if (!(m[2] in MON)) return undefined;
+  return Math.max(0, Math.round((new Date(2026,11,29) - new Date(2026, MON[m[2]], +m[1]))/36e5) + elapsedMin()/60);
+}
+function agoWords(h){
+  if (h == null || !Number.isFinite(h)) return 'unknown';
+  if (h * 3600 < 90) return 'just now';
+  if (h < 1)  return `${Math.round(h*60)} min ago`;
+  if (h < 48) return `${Math.round(h)} hr ago`;
+  return `${Math.round(h/24)} days ago`;
+}
+
+/* ---------- operator state ---------- */
+const decisions = new Map();     // id -> {choice, at, committed}
+const acks      = new Map();     // id -> at           (#17 new / acknowledged)
+const dissent   = new Map();     // id -> at           (#48 easy to disagree)
+const contacts  = [];            // {id, name, outcome, note, at}
+const noteDrafts = new Map();    // id -> half-typed override note, kept across repaints
+const UNDO_MS = 10000;
+const undoLeft = d => Math.max(0, UNDO_MS - (Date.now() - d.at));
+let tickUndo = null;
+
+function lastContactH(s){
+  const mine = contacts.filter(c => c.id === s.id).sort((a,b) => b.at - a.at)[0];
+  if (mine) return (Date.now() - mine.at)/36e5;
+  return s.lastContactHours + elapsedMin()/60;
+}
+function say(msg){ $('#live').textContent = msg; }
+
+function decide(id, choice){
+  const s = SENIORS.find(x => String(x.id) === String(id));
+  if (!s) return;
+  const overruled = !/^approve/i.test(choice);
+  decisions.set(String(id), { choice, at: Date.now(), committed:false, note:'', noteOpen: overruled });
+  acks.set(String(id), Date.now());
+  setTimeout(() => { const d = decisions.get(String(id)); if (d) d.committed = true; render(); }, UNDO_MS + 50);
+  clearInterval(tickUndo);
+  tickUndo = setInterval(() => {
+    let live = false;
+    document.querySelectorAll('[data-undo]').forEach(b => {
+      const d = decisions.get(b.dataset.undo);
+      if (d && !d.committed){ live = true; b.lastChild.textContent = ` Undo (${Math.ceil(undoLeft(d)/1000)}s)`; }
+    });
+    if (!live) clearInterval(tickUndo);
+  }, 1000);
+  say(`Recorded for ${s.name}: ${choice}. Undo available for ten seconds.${overruled ? ' Tell the system what it could not see.' : ''}`);
+  render();
+  if (!$('#sheet').hidden && openId === String(id)) openSheet(id, lastOpener);
+}
+function undo(id){
+  const s = SENIORS.find(x => String(x.id) === String(id));
+  decisions.delete(String(id));
+  say(`Decision withdrawn${s ? ` for ${s.name}` : ''}.`);
+  render();
+  if (!$('#sheet').hidden && openId === String(id)) openSheet(id, lastOpener);
+}
+
+/* ---------- filtering ---------- */
+const state = { tab:'board', q:'', block:'', unreadOnly:false };
+const hay = s => [s.name, s.unit, s.block, s.reason, s.agentCase && s.agentCase.pathway, s.agentRequest && s.agentRequest.ask]
+  .filter(Boolean).join(' ').toLowerCase();
+function visible(list){
+  let out = list;
+  if (state.block) out = out.filter(s => s.block === state.block);
+  if (state.q){ const q = state.q.toLowerCase(); out = out.filter(s => hay(s).includes(q)); }
+  if (state.unreadOnly) out = out.filter(s => !acks.has(String(s.id)));
+  return out;
+}
+const byConf = (a,b) => URG[b.urgency].rank - URG[a.urgency].rank || b.confidence - a.confidence;
+
+/* ---------- small pieces ---------- */
+const mono = (name, sm) => `<span class="mono${sm ? ' mono--sm' : ''}" aria-hidden="true">${esc(initials(name))}</span>`;
+function confBit(s){
+  return `<span class="conf"><span class="conf-bar" aria-hidden="true"><i style="--w:${Math.max(0,Math.min(100,s.confidence))}%"></i></span>
+    <span class="conf-val num">${s.confidence}%</span></span>`;
+}
+function trendBit(v, label, weeks, horizon){
+  const cls = v < 0 ? 'trend--worse' : v > 0 ? 'trend--better' : 'trend--flat';
+  const arrow = v < 0 ? '↓' : v > 0 ? '↑' : '→';
+  return `<span class="trend ${cls}"><span class="arrow" aria-hidden="true">${arrow}</span>${esc(label)}${v !== 0 && weeks ? ` · ${weeks}w` : ''}${horizon ? ` <span class="faint">${esc(horizon)}</span>` : ''}</span>`;
+}
+function sourceStack(s){
+  const srcs = [...new Set((s.evidence||[]).map(e => e.source))];
+  if (!srcs.length) return '';
+  const shown = srcs.slice(0,3);
+  return `<span class="stack" aria-hidden="true">${shown.map(x => `<span class="mono mono--sm">${esc(x[0])}</span>`).join('')}
+    ${srcs.length > 3 ? `<span class="stack-more">+${srcs.length-3}</span>` : ''}</span>
+    <span>${s.evidence.length} ${s.evidence.length === 1 ? 'source' : 'sources'}: ${esc(srcs.join(', '))}</span>`;
+}
+function caseBit(s){
+  if (!s.agentCase) return `<span class="faint">No open case</span>`;
+  const c = s.agentCase;
+  return `<span>${esc(c.pathway)} · ${esc(c.stage)} ${c.stageIndex+1}/${c.stages.length}</span>`;
+}
+const stateChips = s => [
+  s.agentRequest && !decisions.has(String(s.id)) ? `<span class="chip chip--ask">${ic('check','ico--sm')}Needs your decision</span>` : '',
+  decisions.has(String(s.id)) ? `<span class="chip chip--ghost">${ic('check','ico--sm')}You answered</span>` : '',
+  s.agentCase && s.agentCase.outcome === 'stalled' ? `<span class="chip chip--high">${ic('clock','ico--sm')}Case stalled</span>` : '',
+  s.agentCase && s.agentCase.outcome === 'succeeded' ? `<span class="chip chip--good">${ic('check','ico--sm')}Case closed well</span>` : '',
+  s.dataStale ? `<span class="chip chip--quiet is-stale">${ic('info','ico--sm')}Data stale</span>` : '',
+  dissent.has(String(s.id)) ? `<span class="chip chip--ghost">${ic('flag','ico--sm')}You disagreed</span>` : '',
+  acks.has(String(s.id)) ? `<span class="chip chip--quiet">${ic('eye','ico--sm')}Reviewed</span>` : ''
+].filter(Boolean).join('');
+
+/* ---------- card ---------- */
+function card(s){
+  const h = lastContactH(s);
+  const logged = contacts.some(c => c.id === s.id);
+  return `<article class="kcard" data-id="${esc(s.id)}" tabindex="0" role="button" aria-label="Open the record for ${esc(s.name)}">
+    <div class="kcard-top">
+      ${mono(s.name)}
+      <h3 class="kcard-title">${esc(s.name)}</h3>
+      <button class="kebab" type="button" data-menu="${esc(s.id)}" aria-haspopup="true" aria-expanded="false"
+        aria-label="Actions for ${esc(s.name)}">${ic('dots','ico--sm')}</button>
+    </div>
+    <p class="kcard-sub">${esc(s.unit)} · ${s.age} · ${esc(s.block)}</p>
+    <dl class="krows">
+      <div class="krow"><dt>${ic('flag','ico--sm')}Urgency</dt><dd>${urgChip(s)}</dd></div>
+      <div class="krow"><dt>${ic('shield','ico--sm')}Confidence</dt><dd>${confBit(s)}</dd></div>
+      ${s.confidenceLimiter ? `<p class="krow-note">${esc(s.confidenceLimiter)}</p>` : ''}
+      <div class="krow"><dt>${ic('spark','ico--sm')}This month</dt><dd>${trendBit(s.trend30, s.trendLabel30, s.weeksInTrend, '')}</dd></div>
+      <div class="krow"><dt>${ic('clock','ico--sm')}Last contact</dt><dd class="${h > 48 ? 'is-stale' : ''}" data-age="${esc(s.id)}">${esc(agoWords(h))}${logged ? ' <span class="faint">· logged by you</span>' : ''}</dd></div>
+    </dl>
+    <p class="kcard-why">${esc(s.reason)}</p>
+    <div class="kcard-foot">${sourceStack(s)}</div>
+    <div class="kcard-foot">${caseBit(s)}</div>
+    <div class="kcard-foot" style="border-top:0;padding-top:0;gap:5px">${stateChips(s)}</div>
+  </article>`;
+}
+function miniCard(s){
+  return `<article class="kcard" data-id="${esc(s.id)}" tabindex="0" role="button" aria-label="Open the record for ${esc(s.name)}" style="gap:6px;padding:10px">
+    <div class="kcard-top">${mono(s.name, true)}
+      <h3 class="kcard-title" style="font-size:12px">${esc(s.name)}</h3></div>
+    <div class="kcard-foot" style="border-top:0;padding-top:0">${urgChip(s)}<span class="faint">${s.confidence}% confident</span></div>
+  </article>`;
+}
+
+/* ================= VIEW 1 — triage board ================= */
+function viewBoard(){
+  const list = visible(SENIORS);
+  const cols = ORDER.map(k => ({ k, items: list.filter(s => s.urgency === k).sort(byConf) }));
+  return `<div class="board">${cols.map(c => `
+    <section class="col ${URG[c.k].col}" aria-label="${esc(LABEL[c.k])}, ${c.items.length}">
+      <div class="col-head">${ic(URG[c.k].icon,'ico--sm')}<span class="col-name">${esc(LABEL[c.k])}</span>
+        <span class="col-count num">${c.items.length}</span></div>
+      <div class="col-body">${c.items.length
+        ? c.items.map(s => c.k === 'none' ? miniCard(s) : card(s)).join('')
+        : `<p class="col-empty">Nobody here${state.q || state.block || state.unreadOnly ? ' under this filter' : ''}</p>`}</div>
+    </section>`).join('')}</div>`;
+}
+
+/* ================= VIEW 2 — awaiting your decision =================
+   The operator is not a gate on the agent's work; they are the layer the
+   sensors cannot reach. So the card is built in four bands, in the order the
+   judgement is actually made:
+     1. WHO and WHERE — in Singapore the address is the coordinate, so block +
+        unit is the whole dispatch location. No map, because none is needed.
+     2. WHAT THE AGENT HAS ALREADY DONE — approving ratifies finished work.
+     3. WHAT THE AGENT CANNOT KNOW — confidence, its limiter, last contact and
+        the block's own access note, sitting AT the point of commitment.
+     4. THE DECISION — one deliberate click, no confirmation dialog, and a
+        free-text note offered the moment the operator changes or declines. */
+
+function blockNote(s){ const b = BLOCKS.find(x => x.name === s.block); return b && b.note ? b.note : ''; }
+
+function agentDone(s){
+  const steps = [...(s.agentHistory || [])].reverse().filter(h => h.actor !== 'Operator').slice(-4);
+  const c = s.agentCase;
+  return `<div class="ask-sec">
+    <h4 class="sec-title">What the agent has already done</h4>
+    <div class="did">${steps.map(h => `<div class="did-row">${ic('check','ico--sm')}
+      <span><strong>${esc(h.action)}</strong>${h.outcome ? ` — ${esc(h.outcome)}` : ''}
+      <span class="faint">${esc(h.at)}</span></span></div>`).join('')}</div>
+    ${c ? `<div class="pipeline">${c.stages.map((st,i) =>
+      `<span class="pipe-step ${i < c.stageIndex ? 'is-done' : i === c.stageIndex ? 'is-now' : ''}">${esc(st)}</span>`).join('')}</div>
+      <p class="surf-sub">${esc(c.pathway)} — opened ${esc(c.opened)}, ${c.stageIndex} of ${c.stages.length - 1} steps taken without you.
+      The referral is drafted and waiting${c.outcome === 'stalled' ? ', and it has stopped moving' : ''}.</p>` : ''}
+  </div>`;
+}
+
+function agentCannotKnow(s){
+  const note = blockNote(s), p = P(s.name), h = lastContactH(s);
+  return `<div class="ask-sec">
+    <h4 class="sec-title">What the agent cannot know</h4>
+    <div class="know">
+      <div class="know-line">${confBit(s)}<span class="muted">confident in this ranking</span>
+        <span class="foot-sep">·</span><span class="${h > 48 ? 'is-stale' : ''}">last contact ${esc(agoWords(h))}</span>
+        <span class="foot-sep">·</span><span class="muted">${s.evidence.length} sources</span></div>
+      <p class="know-limit">${s.confidenceLimiter
+        ? `Confidence is held down to ${s.confidence}% by one thing — ${esc(s.confidenceLimiter)}.`
+        : `Nothing is holding confidence down: ${esc(p.p)} baseline is mature and every sensor in the flat is reporting.`}</p>
+      ${note ? `<p class="access">${ic('info','ico--sm')}<span><strong>${esc(s.block)}:</strong> ${esc(note)}</span></p>` : ''}
+      <p class="surf-sub">The sensors cannot see who visits, who is away this week, or what was said at the door.
+        That part is yours, and it is the part that changes the answer.</p>
+    </div>
+  </div>`;
+}
+
+function noteBox(s, d){
+  const draft = noteDrafts.get(String(s.id)) ?? '';
+  return `<div class="notebox">
+    <p class="prompt">What do you know that the system doesn't?</p>
+    <p class="why">“${esc(P(s.name).p === 'her' ? 'Her' : P(s.name).p === 'his' ? 'His' : 'Their')} daughter is with ${esc(P(s.name).o)} on Tuesdays.”
+      “${Cap(P(s.name).s)} won't pick up the phone.” “The lift is out.” One line is enough.
+      This is the only record anywhere of what the sensors are blind to, and it is what the weekly scoring review reads.</p>
+    <input type="text" maxlength="160" data-note="${esc(s.id)}" value="${esc(draft)}"
+      aria-label="What do you know that the system doesn't?" placeholder="Optional — one line, behaviour and circumstances only">
+    <div class="ask-actions">
+      <button type="button" class="btn btn--primary" data-savenote="${esc(s.id)}">Save this note</button>
+      <button type="button" class="btn btn--link" data-skipnote="${esc(s.id)}">Not this time</button>
+    </div>
+  </div>`;
+}
+
+function askCard(s, withLink){
+  return `<div class="ask" data-ask="${esc(s.id)}">
+    <div class="ask-head">${mono(s.name)}
+      <div style="min-width:0;flex:1">
+        <p class="ask-name">${esc(s.name)}</p>
+        <p class="ask-addr">${ic('pin','ico--sm')}<span>${esc(s.block)} <strong>${esc(s.unit)}</strong></span></p>
+      </div>${urgChip(s)}</div>
+
+    ${agentDone(s)}
+
+    <div class="ask-sec">
+      <h4 class="sec-title">The agent is asking you to</h4>
+      <p class="ask-ask">${esc(s.agentRequest.ask)}</p>
+      <p class="ask-why">${esc(s.agentRequest.rationale)}</p>
+    </div>
+
+    ${agentCannotKnow(s)}
+
+    <div class="ask-sec">
+      <p class="sign">${ic('shield','ico--sm')}<span>This is filed in the centre's name. Gotong is the data controller for the
+        data-sharing agreement, so the approval has to be a person's — it is a signature, not a tick.</span></p>
+      <div class="ask-actions">
+        ${s.agentRequest.options.map((o,i) => {
+          const bad = /^(decline|no|refuse|reject)\b/i.test(o);
+          return `<button type="button" class="btn${bad ? ' btn--decline' : i === 0 ? ' btn--primary' : ''}"
+            data-decide="${esc(s.id)}" data-choice="${esc(o)}">${i === 0 ? ic('check','ico--sm') : ''}${esc(o)}</button>`;
+        }).join('')}
+        ${withLink ? `<button type="button" class="btn btn--link" data-open="${esc(s.id)}">See the evidence</button>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function decidedCard(s, d){
+  const changed = !/^approve/i.test(d.choice);
+  return `<div class="ask is-decided" data-decided="${esc(s.id)}">
+    <div class="ask-head">${mono(s.name)}<div style="min-width:0;flex:1">
+      <p class="ask-name">${esc(s.name)}</p>
+      <p class="ask-addr">${ic('pin','ico--sm')}<span>${esc(s.block)} <strong>${esc(s.unit)}</strong></span></p></div>${urgChip(s)}</div>
+    <p class="ask-ask">${esc(d.choice)}</p>
+    <p class="ask-why">Recorded by ${esc(META.operatorName)} ${esc(agoWords((Date.now() - d.at) / 36e5))}${changed
+      ? `. You overruled the agent — that is the point of this screen, not a failure of it.` : `.`}</p>
+    ${d.note ? `<p class="saved-note"><strong>Your note:</strong> ${esc(d.note)}</p>` : ''}
+    ${d.noteOpen ? noteBox(s, d) : ''}
+    <div class="ask-actions">
+      ${d.committed ? `<span class="chip chip--ghost">${ic('check','ico--sm')}Committed</span>`
+        : `<button type="button" class="btn" data-undo="${esc(s.id)}">${ic('undo','ico--sm')}<span> Undo (${Math.ceil(undoLeft(d) / 1000)}s)</span></button>`}
+      ${!d.noteOpen && !d.note ? `<button type="button" class="btn btn--link" data-addnote="${esc(s.id)}">${ic('note','ico--sm')} Add what you know</button>` : ''}
+      ${d.note ? `<button type="button" class="btn btn--link" data-addnote="${esc(s.id)}">Edit the note</button>` : ''}
+      <button type="button" class="btn btn--link" data-open="${esc(s.id)}">Open the record</button>
+    </div>
+  </div>`;
+}
+
+function viewAsks(){
+  const list = visible(SENIORS).filter(s => s.agentRequest).sort(byConf);
+  if (!list.length) return `<p class="empty-state">Nothing is waiting on you${state.q || state.block ? ' under this filter' : ''}. The agent is handling every open case.</p>`;
+  return `<div class="askgrid">${list.map(s => {
+    const d = decisions.get(String(s.id));
+    return d ? decidedCard(s, d) : askCard(s, true);
+  }).join('')}</div>`;
+}
+
+/* ================= VIEW 3 — case pipeline (NEW) ================= */
+function viewPipeline(){
+  const list = visible(SENIORS).filter(s => s.agentCase);
+  const stages = (SENIORS.find(s => s.agentCase) || {}).agentCase.stages;
+  const cols = stages.map((st,i) => ({ st, i, items: list.filter(s => s.agentCase.stageIndex === i).sort(byConf) }));
+  const noCase = visible(SENIORS).filter(s => !s.agentCase);
+  return `<div class="board board--pipeline">${cols.map(c => `
+    <section class="col ${c.i === stages.length-1 ? 'col--good' : ''}" aria-label="${esc(c.st)}, ${c.items.length}">
+      <div class="col-head">${ic(c.i === stages.length-1 ? 'check' : 'flow','ico--sm')}<span class="col-name">${esc(c.st)}</span>
+        <span class="col-count num">${c.items.length}</span></div>
+      <div class="col-body">${c.items.length ? c.items.map(s => {
+        const st = s.agentCase.outcome === 'stalled';
+        return `<article class="kcard" data-id="${esc(s.id)}" tabindex="0" role="button" aria-label="Open the record for ${esc(s.name)}" style="padding:10px;gap:7px">
+          <div class="kcard-top">${mono(s.name, true)}<h3 class="kcard-title" style="font-size:11.5px">${esc(s.name)}</h3></div>
+          <p class="kcard-sub" style="margin-top:-2px">${esc(s.agentCase.pathway)}</p>
+          <div class="kcard-foot" style="border-top:0;padding-top:0;gap:5px">${urgChip(s)}</div>
+          <div class="kcard-foot" style="gap:5px">${st
+            ? `<span class="chip chip--high">${ic('clock','ico--sm')}Stalled</span>`
+            : s.agentCase.outcome === 'succeeded' ? `<span class="chip chip--good">${ic('check','ico--sm')}Closed well</span>`
+            : `<span class="chip chip--quiet">Moving</span>`}</div>
+          <p class="kcard-why" style="font-size:11px">${esc(s.agentCase.lastStep)}</p>
+          <p class="kcard-sub">Opened ${esc(s.agentCase.opened)}</p>
+        </article>`;
+      }).join('') : `<p class="col-empty">—</p>`}</div>
+    </section>`).join('')}</div>
+  <p class="foot-note">Left to right is the only route a case takes: the agent moves it as far as it is allowed, and stops where a person is needed.
+    <strong>A card that has not moved for days is the thing to look at</strong>, whatever column it sits in — a stalled case at <em>Delivered</em>
+    means help was arranged and never confirmed.
+    ${noCase.length ? `${noCase.length} ${noCase.length === 1 ? 'resident has' : 'residents have'} no open case: ${esc(noCase.map(s => s.name).join(', '))}.` : ''}</p>`;
+}
+
+/* ================= VIEW 4 — visit round (NEW) ================= */
+function roundDo(s){
+  const p = P(s.name);
+  if (s.agentRequest && !decisions.has(String(s.id)))
+    return `${esc(s.agentRequest.ask)} — ${esc(s.agentRequest.rationale)} <strong>Waiting on your decision before anyone goes.</strong>`;
+  const d = decisions.get(String(s.id));
+  if (d) return `You chose: <strong>${esc(d.choice)}</strong>. ${esc(s.agentCase ? s.agentCase.lastStep : '')}`;
+  if (s.agentCase) return `${esc(s.agentCase.pathway)} — ${esc(s.agentCase.stage)}. ${esc(s.agentCase.lastStep)}`;
+  return `No open case. Knock and check in; last contact with ${esc(p.o)} was ${esc(agoWords(lastContactH(s)))}.`;
+}
+function viewRound(){
+  const list = visible(SENIORS).filter(s => URG[s.urgency].rank >= 2).sort(byConf);
+  const gw = Object.fromEntries(GATEWAYS.map(g => [g.id, g]));
+  const byBlock = new Map();
+  list.forEach(s => { if (!byBlock.has(s.block)) byBlock.set(s.block, []); byBlock.get(s.block).push(s); });
+  const blocks = [...byBlock.entries()].sort((a,b) => URG[b[1][0].urgency].rank - URG[a[1][0].urgency].rank || b[1].length - a[1].length);
+  if (!blocks.length) return `<p class="empty-state">No calls to make${state.q || state.block ? ' under this filter' : ''}. Everyone above “next review” has been handled.</p>`;
+  const stops = list.length;
+  return `<p class="foot-note" style="padding-top:0"><strong>${stops} ${stops === 1 ? 'call' : 'calls'} across ${blocks.length} ${blocks.length === 1 ? 'block' : 'blocks'}.</strong>
+    Blocks are ordered by the most urgent person in them, and within a block by urgency then confidence. Sensor jobs are folded in so one trip covers both.</p>
+  <div class="cardgrid cardgrid--wide">${blocks.map(([name, items]) => {
+    const meta = BLOCKS.find(b => b.name === name) || {};
+    const g = gw[meta.gatewayId] || {};
+    const access = /lift|stair/i.test(meta.note || '');
+    return `<section class="surf">
+      <div class="surf-head">${ic('blocks')}<h3>${esc(name)}</h3>
+        <span class="chip chip--quiet" style="margin-left:auto">${items.length} ${items.length === 1 ? 'call' : 'calls'}</span></div>
+      ${meta.note ? (access
+        ? `<p class="access">${ic('info','ico--sm')}<span>${esc(meta.note)}</span></p>`
+        : `<p class="surf-sub">${esc(meta.note)}</p>`) : ''}
+      <div class="stoplist">${items.map((s,i) => {
+        const dev = DEVICES.filter(d => String(d.seniorId) === String(s.id));
+        return `<div class="stop">
+          <span class="stop-n num" aria-hidden="true">${i+1}</span>
+          <div class="stop-main">
+            <div class="kcard-foot" style="border-top:0;padding-top:0;gap:7px">
+              <button type="button" class="btn btn--link stop-name" data-open="${esc(s.id)}" style="height:auto;font-size:12.5px;font-weight:620">${esc(s.name)}</button>
+              ${urgChip(s)}<span class="faint">${esc(s.unit)}</span></div>
+            <p class="stop-do">${roundDo(s)}</p>
+            ${dev.map(d => `<p class="carry">${ic('wrench','ico--sm')}<span><strong>Take with you:</strong> ${esc(d.action)} <span class="faint">(${esc(d.node)} — ${esc(d.issue)})</span></span></p>`).join('')}
+          </div></div>`;
+      }).join('')}</div>
+      <div class="gw-line"><span class="gw-dot gw-dot--${esc(g.status || 'offline')}" aria-hidden="true"></span>
+        <span>${esc(g.id || '—')} · ${esc(g.statusLabel || 'unknown')}</span>
+        ${g.status !== 'online' ? `<span class="faint">— gaps here may be the radio, not the flat</span>` : ''}</div>
+    </section>`;
+  }).join('')}</div>
+  <p class="foot-note">This is a route sheet, not a ranking: it exists so that whoever walks out of the door carries the right kit and knows what was already agreed.
+    Anyone at “next review” or below is deliberately absent — a round that includes everybody is a round nobody finishes.</p>`;
+}
+
+/* ================= VIEW 5 — device health ================= */
+/* Maintenance is NOT clinical urgency (#14): these columns get amber and grey,
+   never red, so one red on the page keeps meaning one thing. */
+const DEVCOL = [
+  { k:'critical', name:'Needs a trip today', cls:'' },
+  { k:'degraded', name:'Fold into this week', cls:'' },
+  { k:'minor',    name:'Next routine visit',  cls:'' }
+];
+function viewDevices(){
+  const list = DEVICES.filter(d => {
+    const s = SENIORS.find(x => String(x.id) === String(d.seniorId));
+    return !s || visible([s]).length;
+  });
+  return `<div class="board board--devices">${DEVCOL.map(c => {
+    const items = list.filter(d => d.severity === c.k);
+    return `<section class="col ${c.cls}" aria-label="${esc(c.name)}, ${items.length}">
+      <div class="col-head">${ic('wrench','ico--sm')}<span class="col-name">${esc(c.name)}</span>
+        <span class="col-count num">${items.length}</span></div>
+      <div class="col-body">${items.length ? items.map(d => `
+        <article class="kcard" data-id="${esc(d.seniorId)}" tabindex="0" role="button" aria-label="Open the record for ${esc(d.seniorName)}">
+          <div class="kcard-top">${ic('chip')}<h3 class="kcard-title">${esc(d.node)}</h3></div>
+          <p class="kcard-sub" style="margin-top:-2px">${esc(d.nodeType)} · ${esc(d.seniorName)} · ${esc(d.unit)}</p>
+          <div class="kcard-foot" style="border-top:0;padding-top:0;gap:5px">
+            <span class="chip chip--ghost">${ic(c.k === 'critical' ? 'bolt' : 'wrench','ico--sm')}${esc(c.name)}</span>
+            <span class="chip chip--ghost">Maintenance, not urgency</span></div>
+          <p class="kcard-why"><strong>${esc(d.issue)}</strong><br>${esc(d.diagnosis)}</p>
+          ${sensorConditionChart({name:d.node, batteryPct:d.batteryPct, rssi:d.rssi, lastSeenHours:hoursSince(d.lastSeen),
+            uptimePct30d:d.uptimePct30d, batterySeries:d.batterySeries, lastSeen:d.lastSeen})}
+          <p class="carry">${ic('wrench','ico--sm')}<span><strong>Do this:</strong> ${esc(d.action)}</span></p>
+        </article>`).join('') : `<p class="col-empty">Nothing in this column</p>`}</div>
+    </section>`;
+  }).join('')}</div>
+  <p class="foot-note">A faulty sensor never raises a resident's urgency — it lowers confidence and opens a maintenance job.
+    Where one node reports no activity and another reports movement, we treat the sensor as broken, not the resident.
+    Nothing on this board is coloured red: the one red on this product means a person needs someone today.</p>`;
+}
+
+/* ================= VIEW 6 — blocks & gateways ================= */
+const monitored = name => SENIORS.filter(s => s.block === name).length;
+function viewBlocks(){
+  const gw = Object.fromEntries(GATEWAYS.map(g => [g.id, g]));
+  const ranked = [...BLOCKS].sort((a,b) => (b.byUrgency.critical - a.byUrgency.critical) || (b.byUrgency.high - a.byUrgency.high));
+  return `<div class="cardgrid">${ranked.map(b => {
+    const g = gw[b.gatewayId] || {}, u = b.byUrgency;
+    const segs = ORDER.map(k => [k, u[k] || 0]);
+    return `<section class="surf">
+      <div class="surf-head">${ic('blocks')}<h3>${esc(b.name)}</h3>
+        <button type="button" class="btn btn--link" data-block="${esc(b.name)}" style="margin-left:auto">Show on the board</button></div>
+      <p class="surf-sub">${b.seniorsEnrolled} enrolled · <strong>${monitored(b.name)} with sensors fitted</strong> · ${esc(b.note)}</p>
+      <div class="blockbars" role="img" aria-label="${esc(segs.map(([k,v]) => `${v} ${LABEL[k].toLowerCase()}`).join(', '))}">
+        ${segs.map(([k,v]) => `<i class="seg-${k}" style="flex:${v}"></i>`).join('')}</div>
+      <p class="legend">${segs.map(([k,v]) => `<span><i class="seg-${k}"></i>${esc(LABEL[k])} ${v}</span>`).join('')}</p>
+      <p class="surf-sub"><strong class="num">${u.critical + u.high}</strong> need someone today · <strong class="num">${u.medium}</strong> this week</p>
+      <div class="gw-line"><span class="gw-dot gw-dot--${esc(g.status || 'offline')}" aria-hidden="true"></span>
+        <span><strong>${esc(g.id || '—')}</strong> — ${esc(g.statusLabel || 'unknown')}</span></div>
+      <dl class="kv">
+        <dt>Model</dt><dd>${esc(g.model || '—')}</dd>
+        <dt>Nodes</dt><dd class="num">${g.nodesOnline ?? '—'} of ${g.nodesTotal ?? '—'} reporting</dd>
+        <dt>Uptime</dt><dd class="num">${g.uptimePct30d ?? '—'}% over 30 days</dd>
+        <dt>Last seen</dt><dd class="${g.lastSeenHours > 1 ? 'is-stale' : ''}">${esc(g.lastSeen || '—')} · avg signal ${g.rssiAvg ?? '—'} dBm</dd>
+      </dl>
+      ${g.note ? `<p class="surf-sub">${esc(g.note)}</p>` : ''}
+    </section>`;
+  }).join('')}</div>
+  <p class="foot-note">A block is prioritised, not a person — this is the view for sending a door-knocking team.
+    A gateway that drops takes every node in its block offline, so its condition sits beside the residents who depend on it.
+    Counts here cover everyone enrolled; only the residents with sensors fitted appear on the triage board, and the gap is stated above.</p>`;
+}
+
+/* ================= VIEW 7 — shift & load (NEW) ================= */
+function viewShift(){
+  const unreviewed = SENIORS.filter(s => URG[s.urgency].rank >= 1 && !acks.has(String(s.id)));
+  const pending    = SENIORS.filter(s => s.agentRequest && !decisions.has(String(s.id)));
+  const stalled    = SENIORS.filter(s => s.agentCase && s.agentCase.outcome === 'stalled');
+  const improving  = SENIORS.filter(s => s.trend30 > 0 || s.trendAll > 0);
+  const total = SENIORS.length;
+  const pyramid = [
+    { k:'critical', target:5 }, { k:'high', target:15 }, { k:'medium', target:30 }, { k:'low', target:50 }
+  ].map(r => { const n = SENIORS.filter(s => s.urgency === r.k).length; return {...r, n, pct: Math.round(n/total*100)}; });
+  const critPct = pyramid[0].pct;
+  const load = META.alertLoadToday, typ = META.alertLoad14dAvg, ceiling = 150;
+  const maxLoad = Math.max(load, typ, 12);
+  const events = [
+    ...[...decisions.entries()].map(([id,d]) => ({ at:d.at, what:`Answered the agent for ${esc(SENIORS.find(s=>String(s.id)===id)?.name)}: <strong>${esc(d.choice)}</strong>${
+      d.note ? ` — <em>“${esc(d.note)}”</em>` : /^approve/i.test(d.choice) ? '' : ' <span class="faint">(no note left)</span>'}`, id, undo:!d.committed })),
+    ...contacts.map(c => ({ at:c.at, what:`Logged a contact with ${esc(c.name)} — ${esc(c.outcome)}${c.note ? ` <em>(${esc(c.note)})</em>` : ''}` })),
+    ...[...acks.entries()].filter(([id]) => !decisions.has(id)).map(([id,at]) => ({ at, what:`Opened the record for ${esc(SENIORS.find(s=>String(s.id)===id)?.name)}` })),
+    ...[...dissent.entries()].map(([id,at]) => ({ at, what:`Flagged disagreement with the ranking for ${esc(SENIORS.find(s=>String(s.id)===id)?.name)}` }))
+  ].sort((a,b) => b.at - a.at);
+
+  return `<div class="cardgrid cardgrid--wide">
+    <section class="surf">
+      <div class="surf-head">${ic('gauge')}<h3>How noisy is today?</h3></div>
+      <div class="loadbar">
+        <div class="loadbar-row"><span>Today so far</span><span class="loadbar-track loadbar-track--now"><i style="width:${(load/maxLoad*100).toFixed(1)}%"></i></span><span class="num">${load}</span></div>
+        <div class="loadbar-row"><span class="muted">Typical day</span><span class="loadbar-track"><i style="width:${(typ/maxLoad*100).toFixed(1)}%"></i></span><span class="num muted">${typ}</span></div>
+      </div>
+      <p class="surf-sub">${load > typ
+        ? `A busier morning than usual — <strong>${load} alerts against a typical ${typ}</strong>, and still a long way under what one person can absorb.`
+        : `A quieter morning than usual — ${load} alerts against a typical ${typ}.`}
+        Published operator guidance puts roughly <strong>${ceiling} alerts a day</strong> at the ceiling for one person, and about 10 in 10 minutes as a flood.
+        A block-wide sensor outage is deliberately raised as <em>one</em> event here, never as fifty.</p>
+      <p class="surf-sub faint">Alert load is a budget the product is designed against, not a by-product of it. If this number climbs for a fortnight, the scoring is wrong, not the operator.</p>
+    </section>
+
+    <section class="surf">
+      <div class="surf-head">${ic('flag')}<h3>Does “dispatch now” still mean something?</h3></div>
+      <div class="pyr">${pyramid.map(r => `<div class="pyr-row">
+        <span>${esc(LABEL[r.k])}</span>
+        <span class="pyr-track"><i class="seg-${r.k}" style="width:${r.pct}%"></i></span>
+        <span class="pyr-target num">${r.n} · ${r.pct}% <span class="faint">(aim ${r.target}%)</span></span></div>`).join('')}</div>
+      <p class="surf-sub">${critPct <= 10
+        ? `<strong>Yes.</strong> ${pyramid[0].n} of ${total} ${pyramid[0].n === 1 ? 'resident is' : 'residents are'} at “${esc(LABEL.critical)}” — ${critPct}% of the monitored list. Red is still rare enough to mean something.`
+        : `<strong>Watch this.</strong> ${critPct}% of the list is at “${esc(LABEL.critical)}”. When a third of a queue is red, red stops being read.`}
+        A healthy queue is a pyramid, not a block of colour.</p>
+    </section>
+
+    <section class="surf">
+      <div class="surf-head">${ic('check')}<h3>Still open</h3></div>
+      <div class="loglist">
+        <div class="logrow"><span class="logtime num">${unreviewed.length}</span><span>${unreviewed.length === 1 ? 'resident needing something has' : 'residents needing something have'} not been opened by anyone this watch
+          ${unreviewed.length ? `<span class="faint">— ${esc(unreviewed.slice(0,4).map(s => s.name).join(', '))}${unreviewed.length > 4 ? '…' : ''}</span>` : ''}</span></div>
+        <div class="logrow"><span class="logtime num">${pending.length}</span><span>${pending.length === 1 ? 'request is' : 'requests are'} waiting on your decision — the agent cannot move those cases alone
+          <button type="button" class="btn btn--link" data-goto="asks">Go there</button></span></div>
+        <div class="logrow"><span class="logtime num">${stalled.length}</span><span>${stalled.length === 1 ? 'case has' : 'cases have'} stopped moving
+          ${stalled.length ? `<span class="faint">— ${esc(stalled.map(s => `${s.name} at ${s.agentCase.stage}`).join('; '))}</span>` : ''}
+          <button type="button" class="btn btn--link" data-goto="pipeline">Go there</button></span></div>
+        <div class="logrow"><span class="logtime num">${DEVICES.length}</span><span>${DEVICES.length === 1 ? 'sensor needs' : 'sensors need'} servicing — maintenance, not urgency
+          <button type="button" class="btn btn--link" data-goto="devices">Go there</button></span></div>
+      </div>
+    </section>
+
+    <section class="surf">
+      <div class="surf-head">${ic('up')}<h3>Getting better</h3></div>
+      ${improving.length ? `<div class="loglist">${improving.map(s => `<div class="logrow">
+        ${mono(s.name, true)}${miniTrend(s.declineIndex, { higherIsWorse:true, width:52, height:16 })}
+        <span><strong>${esc(s.name)}</strong> — ${esc(s.trendLabel30)} this month, ${esc(s.trendLabelAll)} to date.
+        ${s.agentCase && s.agentCase.outcome === 'succeeded' ? `${Cap(P(s.name).p)} ${esc(s.agentCase.pathway.toLowerCase())} case closed well.` : ''}</span></div>`).join('')}</div>`
+        : `<p class="surf-sub">Nobody is improving this month. That is itself worth saying out loud rather than leaving blank.</p>`}
+      <p class="surf-sub faint">Improvement is reported as prominently as decline on purpose. A screen that only ever shows bad news is one an operator stops reading.</p>
+    </section>
+
+    <section class="surf">
+      <div class="surf-head">${ic('note')}<h3>What you have done this watch</h3></div>
+      ${events.length ? `<div class="loglist">${events.map(e => `<div class="logrow">
+        <span class="logtime">${esc(agoWords((Date.now()-e.at)/36e5))}</span>
+        <span>${e.what}${e.undo ? ` <button type="button" class="btn btn--link" data-undo="${esc(e.id)}"><span>Undo</span></button>` : ''}</span></div>`).join('')}</div>`
+        : `<p class="surf-sub">Nothing recorded yet this watch. Decisions, contacts logged and records you mark as reviewed appear here, newest first, so a handover takes one screen.</p>`}
+      <p class="surf-sub faint">The notes attached to a change or a decline are the most valuable line in here: they are the only evidence anyone will ever have
+        of what the sensors are blind to, and the only honest measure of whether the ranking is any good.
+        Nothing on this page leaves the browser; a real build posts each line to the case record.</p>
+    </section>
+  </div>`;
+}
+
+/* ================= detail sheet ================= */
+let openId = null, lastOpener = null;
+function openSheet(id, opener){
+  const s = SENIORS.find(x => String(x.id) === String(id));
+  if (!s) return;
+  openId = String(id);
+  acks.set(String(s.id), acks.get(String(s.id)) || Date.now());
+  const my = DEVICES.filter(d => String(d.seniorId) === String(s.id));
+  const p = P(s.name);
+  $('#sheetCard').innerHTML = `
+    <div class="sheet-head">
+      ${mono(s.name)}
+      <div style="min-width:0">
+        <h2 id="sheetTitle">${esc(s.name)}</h2>
+        <p class="kcard-sub">${esc(s.unit)} · age ${s.age} · ${esc(s.block)}</p>
+        <p style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">${urgChip(s, true)} ${confBit(s)}
+          ${trendBit(s.trend30, s.trendLabel30, s.weeksInTrend, 'this month')} ${trendBit(s.trendAll, s.trendLabelAll, null, 'to date')}</p>
+        ${s.confidenceLimiter ? `<p class="surf-sub" style="margin-top:6px">Confidence is held down by: ${esc(s.confidenceLimiter)}</p>` : ''}
+      </div>
+      <button class="sheet-close" id="sheetClose" type="button" aria-label="Close">${ic('x')}</button>
+    </div>
+    <div class="sheet-body">
+      <p class="sheet-lede">${esc(s.reason)}</p>
+      <p class="surf-sub">Last contact with ${esc(p.o)} was <strong class="${lastContactH(s) > 48 ? 'is-stale' : ''}">${esc(agoWords(lastContactH(s)))}</strong>.
+        ${s.dataStale ? 'Some of this flat\u2019s readings are stale — treat the figures below as older than they look.' : ''}</p>
+
+      ${s.agentRequest && !decisions.has(String(s.id)) ? askCard(s, false) : ''}
+      ${s.agentRequest && decisions.has(String(s.id)) ? `<p class="surf-sub">Your decision: <strong>${esc(decisions.get(String(s.id)).choice)}</strong>${
+        decisions.get(String(s.id)).note ? ` — your note: “${esc(decisions.get(String(s.id)).note)}”` : ''}</p>` : ''}
+
+      <div><h3 class="sec-title">Why we are saying this</h3>
+      <div class="evidence">${(s.evidence || []).map(e => `<div class="evi-row">
+        <span class="evi-src">${esc(e.source)}</span>
+        <span class="evi-weight num" title="How far this source is trusted">×${e.weight}</span>
+        <span>${esc(e.detail)}</span><span class="evi-weight">${esc(e.at)}</span></div>`).join('')
+        || '<p class="surf-sub">No supporting evidence recorded.</p>'}</div></div>
+
+      ${s.agentCase ? `<div><h3 class="sec-title">Case progress — ${esc(s.agentCase.pathway)}</h3>
+        <div class="pipeline" style="margin-top:8px">${s.agentCase.stages.map((st,i) =>
+          `<span class="pipe-step ${i < s.agentCase.stageIndex ? 'is-done' : i === s.agentCase.stageIndex ? 'is-now' : ''}">${esc(st)}</span>`).join('')}</div>
+        <p class="surf-sub" style="margin-top:8px">Opened ${esc(s.agentCase.opened)} · ${esc(s.agentCase.lastStep)}${s.agentCase.outcome
+          ? ` · <strong>${esc(s.agentCase.outcome)}</strong>` : ''}</p></div>` : ''}
+
+      <div><h3 class="sec-title">Overall direction — 90 days, with this month marked</h3>
+      <div class="chart-card" style="margin-top:8px">${declineIndexChart(s.declineIndex, { higherIsWorse:true })}
+      ${tableViewFor('decline', s.declineIndex, { recentDays:30 })}</div></div>
+
+      ${(s.metrics || []).length ? `<div><h3 class="sec-title">Against ${esc(p.p)} own baseline — last 28 days</h3>
+        <div class="chart-grid" style="margin-top:8px">${s.metrics.map(m => `<div class="chart-card">
+          <div class="chart-head"><span class="chart-name">${esc(m.name)}</span><span class="chart-val num">${m.current} ${esc(m.unit)}</span></div>
+          ${baselineSpark(m)}
+          <div class="chart-foot">usual <span class="num">${(m.median-2*m.mad).toFixed(1)}–${(m.median+2*m.mad).toFixed(1)}</span>, now <strong class="num">${m.current}</strong></div>
+          ${tableView(m)}</div>`).join('')}</div></div>`
+        : `<p class="empty-state">No baseline yet — scoring begins at day 14.</p>`}
+
+      ${my.length ? `<div><h3 class="sec-title">Sensors in this flat</h3>
+        <div class="chart-grid" style="margin-top:8px">${my.map(d => `<div class="chart-card">
+          <div class="chart-head"><span class="chart-name">${esc(d.node)}</span>
+            <span class="chip chip--ghost">${esc(d.severity === 'critical' ? 'Needs a trip today' : d.severity === 'degraded' ? 'This week' : 'Next routine visit')}</span></div>
+          <p class="kcard-sub">${esc(d.nodeType)}</p>
+          ${sensorConditionChart({name:d.node, batteryPct:d.batteryPct, rssi:d.rssi, lastSeenHours:hoursSince(d.lastSeen),
+            uptimePct30d:d.uptimePct30d, batterySeries:d.batterySeries, lastSeen:d.lastSeen})}
+          <p class="chart-foot">${esc(d.issue)} — ${esc(d.diagnosis)}</p></div>`).join('')}</div></div>` : ''}
+
+      <div><h3 class="sec-title">Everything the agent has done</h3>
+      <div class="hist">${(s.agentHistory || []).map(h => `<div class="hist-row">
+        <span class="evi-weight">${esc(h.at)}</span><span class="hist-actor">${esc(h.actor)}</span>
+        <span>${esc(h.action)}${h.outcome ? ` <span class="faint">— ${esc(h.outcome)}</span>` : ''}</span></div>`).join('')
+        || '<p class="surf-sub">No actions recorded yet.</p>'}</div></div>
+    </div>`;
+  lastOpener = opener || document.activeElement;
+  $('#sheet').hidden = false;
+  $('#sheetCard').scrollTop = 0; $('#sheet').scrollTop = 0;
+  $('#shell').inert = true;
+  $('#sheetClose').onclick = closeSheet;
+  $('#sheetClose').focus();
+}
+function closeSheet(){
+  if ($('#sheet').hidden) return;
+  openId = null; $('#sheet').hidden = true; $('#shell').inert = false;
+  if (lastOpener && lastOpener.isConnected) lastOpener.focus();
+  lastOpener = null;
+  render();
+}
+$('#sheet').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const f = [...$('#sheetCard').querySelectorAll('button,[href],summary,select,input,[tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length-1];
+  if (e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+});
+$('#sheet').addEventListener('click', e => { if (e.target === $('#sheet')) closeSheet(); });
+
+/* ================= "Log a contact" composer ================= */
+let draft = { id:SENIORS[0].id, outcome:'Spoke on the phone', note:'' };
+const OUTCOMES = ['Spoke on the phone','Visited the flat','No answer'];
+function openModal(){
+  $('#modalCard').innerHTML = `
+    <h3 id="modalTitle">Log a contact</h3>
+    <p class="surf-sub">Records what has already happened, so the next person does not repeat it. Stored in this browser only.</p>
+    <label class="field">Resident
+      <select id="mSel">${[...SENIORS].sort(byConf).map(s => `<option value="${esc(s.id)}"${String(s.id) === String(draft.id) ? ' selected' : ''}>${esc(s.name)} — ${esc(s.unit)}</option>`).join('')}</select></label>
+    <div class="field">What happened
+      <div class="seg">${OUTCOMES.map(o => `<button type="button" class="btn" data-outcome="${esc(o)}" aria-pressed="${o === draft.outcome}">${esc(o)}</button>`).join('')}</div></div>
+    <label class="field">Note <span class="faint">(optional — behaviour and plans only, nothing medical)</span>
+      <input id="mNote" type="text" maxlength="120" placeholder="e.g. asked to be called back after lunch" value="${esc(draft.note)}"></label>
+    <div class="ask-actions" style="justify-content:flex-end">
+      <button type="button" class="btn" id="mCancel">Cancel</button>
+      <button type="button" class="btn btn--primary" id="mSave">Save to the record</button></div>`;
+  $('#modal').hidden = false;
+  $('#shell').inert = true;
+  $('#mSel').onchange = e => { draft.id = e.target.value; };
+  $('#mNote').oninput = e => { draft.note = e.target.value; };
+  $('#modalCard').querySelectorAll('[data-outcome]').forEach(b => b.onclick = () => {
+    draft.outcome = b.dataset.outcome;
+    $('#modalCard').querySelectorAll('[data-outcome]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  });
+  $('#mCancel').onclick = closeModal;
+  $('#mSave').onclick = () => {
+    const s = SENIORS.find(x => String(x.id) === String(draft.id));
+    if (s){
+      contacts.push({ id:s.id, name:s.name, outcome:draft.outcome, note:draft.note.trim(), at:Date.now() });
+      acks.set(String(s.id), Date.now());
+      say(`Contact logged for ${s.name}: ${draft.outcome}.`);
+      draft = { id:s.id, outcome:draft.outcome, note:'' };
+    }
+    closeModal(); render();
+  };
+  $('#mSel').focus();
+}
+function closeModal(){
+  $('#modal').hidden = true; $('#shell').inert = false; $('#logBtn').focus();
+}
+$('#modal').addEventListener('click', e => { if (e.target === $('#modal')) closeModal(); });
+
+/* ================= kebab menu ================= */
+let pop = null;
+function closePop(){
+  if (pop){ const b = document.querySelector(`[data-menu="${CSS.escape(pop.id)}"]`); if (b) b.setAttribute('aria-expanded','false'); pop.el.remove(); pop = null; }
+}
+function openPop(btn, id){
+  closePop();
+  const s = SENIORS.find(x => String(x.id) === String(id));
+  if (!s) return;
+  const seen = acks.has(String(id)), dis = dissent.has(String(id));
+  const el = document.createElement('div');
+  el.className = 'popmenu'; el.setAttribute('role','menu');
+  el.innerHTML = `
+    <button type="button" role="menuitem" data-act="open">${ic('eye','ico--sm')}Open the full record</button>
+    <button type="button" role="menuitem" data-act="ack">${ic('check','ico--sm')}${seen ? 'Mark as not reviewed' : 'Mark as reviewed'}</button>
+    <button type="button" role="menuitem" data-act="dis">${ic('flag','ico--sm')}${dis ? 'Withdraw the disagreement' : 'I disagree with this ranking'}</button>
+    <p class="pop-note">Disagreeing never changes the score — it flags the card for the weekly scoring review, and you can take it back.</p>`;
+  $('.viz-root').appendChild(el);
+  const r = btn.getBoundingClientRect();
+  el.style.top = Math.min(r.bottom + 6, innerHeight - el.offsetHeight - 10) + 'px';
+  el.style.left = Math.max(10, Math.min(r.right - el.offsetWidth, innerWidth - el.offsetWidth - 10)) + 'px';
+  btn.setAttribute('aria-expanded','true');
+  pop = { el, id:String(id) };
+  el.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const a = b.dataset.act;
+    if (a === 'open'){ closePop(); openSheet(id, btn); return; }
+    if (a === 'ack'){ seen ? acks.delete(String(id)) : acks.set(String(id), Date.now());
+      say(seen ? `${s.name} marked as not reviewed.` : `${s.name} marked as reviewed.`); }
+    if (a === 'dis'){ dis ? dissent.delete(String(id)) : dissent.set(String(id), Date.now());
+      say(dis ? `Disagreement withdrawn for ${s.name}.` : `Disagreement flagged for ${s.name}. The ranking is unchanged.`); }
+    closePop(); render();
+  });
+  el.querySelector('button').focus();
+}
+addEventListener('click', e => { if (pop && !pop.el.contains(e.target) && !e.target.closest('[data-menu]')) closePop(); }, true);
+addEventListener('resize', closePop);
+
+/* ================= chrome ================= */
+const VIEWS = [
+  { id:'board',    icon:'board',  label:'Triage board',    title:'Triage board',           sub:'Who needs someone, and how soon. Columns are the urgency ladder; cards carry the reason.' },
+  { id:'asks',     icon:'check',  label:'Awaiting your decision', title:'Awaiting your decision', sub:'The agent proposes; a person decides. Nothing reaches a partner organisation without an answer here.' },
+  { id:'pipeline', icon:'flow',   label:'Case pipeline',   title:'Case pipeline',          sub:'Every open case by the stage it has reached — and where cases stop moving.' },
+  { id:'round',    icon:'pin',    label:'Visit round',     title:"Today's visit round",    sub:'The calls to make, grouped by block, with the kit to carry and the access notes.' },
+  { id:'devices',  icon:'chip',   label:'Device health',   title:'Device health',          sub:'Sensors needing a hand. Maintenance work, kept out of the clinical queue on purpose.' },
+  { id:'blocks',   icon:'blocks', label:'Blocks & gateways', title:'Blocks & gateways',    sub:'Where to send a team, and whether the radio in that block can be trusted.' },
+  { id:'shift',    icon:'gauge',  label:'Shift & load',    title:'Shift & load',           sub:'How noisy today is, whether the priorities still mean anything, and what you have done.' }
+];
+function counts(){
+  const c = {};
+  c.board = SENIORS.filter(s => URG[s.urgency].rank >= 3).length;
+  c.asks = SENIORS.filter(s => s.agentRequest && !decisions.has(String(s.id))).length;
+  c.pipeline = SENIORS.filter(s => s.agentCase && s.agentCase.outcome !== 'succeeded').length;
+  c.round = SENIORS.filter(s => URG[s.urgency].rank >= 2).length;
+  c.devices = DEVICES.length;
+  c.blocks = BLOCKS.length;
+  c.shift = null;
+  c.critical = SENIORS.filter(s => s.urgency === 'critical').length;
+  return c;
+}
+$('#railBtns').innerHTML = VIEWS.map(v => `<button class="rail-btn" type="button" role="tab" data-view="${v.id}"
+  aria-selected="false" aria-label="${esc(v.label)}">${ic(v.icon)}<span class="rail-label">${esc(v.label)}</span>
+  <span class="rail-count" data-railcount="${v.id}" hidden></span></button>`).join('');
+$('#tabs').innerHTML = VIEWS.map(v => `<button class="tab" type="button" role="tab" id="tab-${v.id}" data-view="${v.id}"
+  aria-controls="panel" aria-selected="false" tabindex="-1">${esc(v.label)}<span class="tab-count num" data-tabcount="${v.id}"></span></button>`).join('');
+$('#blockSel').innerHTML = `<option value="">All blocks</option>` + BLOCKS.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join('');
+$('#opMono').textContent = initials(META.operatorName);
+$('#opName').textContent = META.operatorName;
+
+function renderMeta(){
+  const age = META.dataFreshMinutes + elapsedMin();
+  const f = $('#freshness');
+  f.className = `freshness${age > 30 ? ' is-stale' : ''}`;
+  f.innerHTML = `${ic('clock','ico--sm')}<span>Data ${esc(agoWords(age/60))}${age > 30 ? ' — check the feed' : ''}</span>`;
+}
+function renderMetrics(){
+  const c = counts();
+  const improving = SENIORS.filter(s => s.trend30 > 0 || s.trendAll > 0).length;
+  const declining = SENIORS.filter(s => s.trend30 < 0).length;
+  const m = [
+    { ico:'flagFill', cls:'i-critical', lab:LABEL.critical,  val:SENIORS.filter(s => s.urgency==='critical').length, note:'Someone goes today' },
+    { ico:'flag',     cls:'i-warning',  lab:LABEL.high,      val:SENIORS.filter(s => s.urgency==='high').length,     note:'A call or a knock today' },
+    { ico:'flag',     cls:'i-quiet',    lab:LABEL.medium,    val:SENIORS.filter(s => s.urgency==='medium').length,   note:'Fits into the week' },
+    { ico:'check',    cls:'i-quiet',    lab:'Your decision', val:c.asks,        note:'The agent cannot move alone' },
+    { ico:'up',       cls:'i-good',     lab:'Improving',     val:improving,     note:`${declining} declining this month` },
+    { ico:'wrench',   cls:'i-quiet',    lab:'Sensors',       val:DEVICES.length, note:'Maintenance, not urgency' }
+  ];
+  $('#metrics').innerHTML = m.map(x => `<div class="metric">
+    <div class="metric-top"><span class="${x.cls}" style="display:flex">${ic(x.ico,'ico--sm')}</span><span>${esc(x.lab)}</span></div>
+    <div class="metric-val num">${x.val}</div><div class="metric-note">${esc(x.note)}</div></div>`).join('');
+}
+function renderNav(){
+  const c = counts();
+  document.querySelectorAll('[data-view]').forEach(b => {
+    const on = b.dataset.view === state.tab;
+    b.setAttribute('aria-selected', String(on));
+    if (b.classList.contains('tab')) b.tabIndex = on ? 0 : -1;
+  });
+  document.querySelectorAll('[data-tabcount]').forEach(el => {
+    const v = c[el.dataset.tabcount];
+    el.hidden = v == null; if (v != null) el.textContent = v;
+    el.classList.toggle('tab-count--critical', el.dataset.tabcount === 'board' && c.critical > 0 && state.tab !== 'board');
+  });
+  document.querySelectorAll('[data-railcount]').forEach(el => {
+    const k = el.dataset.railcount;
+    const v = k === 'board' ? c.critical : k === 'asks' ? c.asks : null;
+    el.hidden = !v; if (v) el.textContent = v;
+    el.classList.toggle('rail-count--critical', k === 'board');
+  });
+  const v = VIEWS.find(x => x.id === state.tab);
+  $('#viewTitle').textContent = v.title;
+  $('#viewSub').textContent = v.sub;
+  $('#panel').setAttribute('aria-labelledby', `tab-${v.id}`);
+}
+const FOOT = {
+  board: `Ordered by urgency, then confidence. <strong>Urgency is time-criticality, not severity</strong> — someone at “${LABEL.medium}” may be less well than someone at “${LABEL.high}”, but has longer before it matters. Every score is measured against that resident's own 28-day baseline, never a population average. Confidence says how far to trust the card, not how unwell anyone is. <strong>All figures here are synthetic demonstration data.</strong>`,
+  asks: `The agent proposes; a person decides. Every answer is reversible for ten seconds and nothing is sent to a partner organisation from this page. Disagreeing with the agent should cost you one click — that is the point of the decline option sitting beside the approval.`,
+  pipeline: '', round: '', devices: '', blocks: '',
+  shift: `Counts cover the ${SENIORS.length} residents with sensors fitted, out of ${META.enrolled.toLocaleString()} enrolled across ${esc(META.subRegion)}. The alert-load ceilings quoted are the published process-control figures, transferred by analogy; they are a design budget, not a measured property of this product.`
+};
+
+function harvestNotes(){
+  document.querySelectorAll('[data-note]').forEach(i => noteDrafts.set(i.dataset.note, i.value));
+}
+function render(){
+  harvestNotes();
+  const act = document.activeElement;
+  const keep = act && act !== document.body ? { id: act.dataset?.id, menu: act.dataset?.menu } : null;
+  renderMeta(); renderMetrics(); renderNav();
+  $('#panel').innerHTML =
+      state.tab === 'board'    ? viewBoard()
+    : state.tab === 'asks'     ? viewAsks()
+    : state.tab === 'pipeline' ? viewPipeline()
+    : state.tab === 'round'    ? viewRound()
+    : state.tab === 'devices'  ? viewDevices()
+    : state.tab === 'blocks'   ? viewBlocks()
+    :                            viewShift();
+  $('#footNote').innerHTML = FOOT[state.tab] || '';
+  $('#footNote').hidden = !FOOT[state.tab];
+
+  $('#panel').querySelectorAll('.kcard[data-id]').forEach(el => {
+    const go = e => { if (e.target.closest('[data-menu]')) return; openSheet(el.dataset.id, el); };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(e); } });
+  });
+  if (keep){
+    const back = keep.menu ? $(`[data-menu="${CSS.escape(keep.menu)}"]`)
+               : keep.id  ? $('#panel').querySelector(`.kcard[data-id="${CSS.escape(keep.id)}"]`) : null;
+    if (back) back.focus({ preventScroll:true });
+  }
+}
+
+/* delegated — covers the panel, the sheet and anything added later */
+document.addEventListener('click', e => {
+  const t = e.target;
+  const menu = t.closest?.('[data-menu]');
+  if (menu){ e.stopPropagation(); e.preventDefault();
+    if (pop && pop.id === menu.dataset.menu) closePop(); else openPop(menu, menu.dataset.menu); return; }
+  const d = t.closest?.('[data-decide]');  if (d){ e.stopPropagation(); decide(d.dataset.decide, d.dataset.choice); return; }
+  const u = t.closest?.('[data-undo]');    if (u){ e.stopPropagation(); undo(u.dataset.undo); return; }
+  const an = t.closest?.('[data-addnote]'); if (an){ e.stopPropagation();
+    const d = decisions.get(an.dataset.addnote); if (d){ d.noteOpen = true; noteDrafts.set(an.dataset.addnote, d.note || ''); }
+    render(); const f = document.querySelector(`[data-note="${CSS.escape(an.dataset.addnote)}"]`); if (f) f.focus(); return; }
+  const sn = t.closest?.('[data-savenote]'); if (sn){ e.stopPropagation();
+    harvestNotes();
+    const id = sn.dataset.savenote, d = decisions.get(id);
+    if (d){ d.note = (noteDrafts.get(id) || '').trim(); d.noteOpen = false;
+      const who = SENIORS.find(x => String(x.id) === id);
+      say(d.note ? `Note saved for ${who ? who.name : 'this resident'}.` : 'No note saved.'); }
+    noteDrafts.delete(id); render(); return; }
+  const kn = t.closest?.('[data-skipnote]'); if (kn){ e.stopPropagation();
+    const d = decisions.get(kn.dataset.skipnote); if (d) d.noteOpen = false;
+    noteDrafts.delete(kn.dataset.skipnote); render(); return; }
+  const o = t.closest?.('[data-open]');    if (o){ e.stopPropagation(); openSheet(o.dataset.open, o); return; }
+  const g = t.closest?.('[data-goto]');    if (g){ e.stopPropagation(); go(g.dataset.goto); return; }
+  const b = t.closest?.('[data-block]');   if (b){ e.stopPropagation(); state.block = b.dataset.block;
+    $('#blockSel').value = b.dataset.block; go('board'); return; }
+  const v = t.closest?.('[data-view]');    if (v){ go(v.dataset.view); return; }
+});
+function go(id){ state.tab = id; closePop(); render(); $('#panel').scrollIntoView({ block:'nearest' }); }
+
+/* roving tab stop across the labelled tab row */
+$('#tabs').addEventListener('keydown', e => {
+  const k = { ArrowRight:1, ArrowLeft:-1, Home:'f', End:'l' }[e.key];
+  if (k === undefined) return;
+  e.preventDefault();
+  const i = VIEWS.findIndex(v => v.id === state.tab);
+  const n = k === 'f' ? 0 : k === 'l' ? VIEWS.length-1 : (i + k + VIEWS.length) % VIEWS.length;
+  go(VIEWS[n].id); $(`#tab-${VIEWS[n].id}`).focus();
+});
+$('#q').addEventListener('input', e => { state.q = e.target.value; closePop(); render(); });
+$('#blockSel').addEventListener('change', e => { state.block = e.target.value; render(); });
+$('#unreadBtn').addEventListener('click', () => {
+  state.unreadOnly = !state.unreadOnly;
+  $('#unreadBtn').setAttribute('aria-pressed', String(state.unreadOnly));
+  say(state.unreadOnly ? 'Showing only records nobody has opened this watch.' : 'Showing every record.');
+  render();
+});
+$('#logBtn').addEventListener('click', openModal);
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (pop) return closePop();
+  if (!$('#modal').hidden) return closeModal();
+  closeSheet();
+});
+
+/* theme — both polarities offered; neither claims to prevent fatigue (#44/#45) */
+const tb = $('#themeBtn');
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  tb.innerHTML = `${ic(t === 'dark' ? 'sun' : 'moon')}<span class="rail-label">${t === 'dark' ? 'Light display' : 'Dark display'}</span>`;
+  tb.setAttribute('aria-label', t === 'dark' ? 'Switch to the light display' : 'Switch to the dark display');
+}
+tb.addEventListener('click', () => {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem('gotong-theme', next); } catch {}
+});
+applyTheme((() => { try { return localStorage.getItem('gotong-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch { return 'light'; } })());
+
+render();
+/* A shift runs for hours: relative times keep moving without a full repaint,
+   which would otherwise throw away focus and any open table view. */
+setInterval(() => {
+  if (!$('#sheet').hidden || !$('#modal').hidden) return;
+  renderMeta();
+  $('#panel').querySelectorAll('[data-age]').forEach(el => {
+    const s = SENIORS.find(x => String(x.id) === el.dataset.age);
+    if (!s) return;
+    const h = lastContactH(s);
+    el.textContent = agoWords(h);
+    el.classList.toggle('is-stale', h > 48);
+  });
+}, 30000);
+</script>
+</body>
+</html>
