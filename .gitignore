@@ -1,13 +1,21 @@
 # Dependencies — reinstall with: npm install pptxgenjs
 node_modules/
 
-# PPTX build artefacts — all regenerable with: node build.js
+# PPTX build artefacts — all regenerable with: node build.js in pptx-build/
 pptx-build/_out-*.pptx
 pptx-build/_render-*/
 pptx-build/_render/
 decks/_render/
 report/_check_*.png
 report/_diag.png
+
+# Reference screenshots supplied for design work — third-party visual material,
+# not ours to redistribute.
+variants/*/ref-*.jpg
+
+# Duplicated runtime copies; the originals live in dashboard/
+variants/*/data.js
+variants/*/charts.js
 
 # Editor and OS noise
 .DS_Store

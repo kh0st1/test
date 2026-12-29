@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gotong — Care Operations</title>
+<meta name="claude:search" content="A care-operations dashboard for Active Ageing Centre staff in Singapore. Ranks elderly residents living alone by how urgently they need a visit, with a confidence score and plain-English reasoning for every ranking. Shows what the AI agent has already done for each resident, what it needs the operator to approve, which sensors need servicing, and the condition of each block's gateway. Demo data only; resembles a clinical triage worklist or control-room operator screen.">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="viz-root">
+  <div class="wrap">
+
+    <header class="topbar">
+      <div class="brandline">
+        <h1>Gotong — Care Operations</h1>
+        <p class="meta-strip" id="metaStrip"></p>
+      </div>
+      <div class="topbar-actions">
+        <span class="chip-freshness" id="freshness"></span>
+        <button class="ask-btn" id="themeBtn" type="button">Dark</button>
+      </div>
+    </header>
+
+    <section class="tiles" id="tiles"></section>
+
+    <nav class="tabs" role="tablist" aria-label="Dashboard views">
+      <button class="tab" role="tab" aria-selected="true"  data-tab="triage">Triage queue</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="asks">Awaiting your decision</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="devices">Device health</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="blocks">Blocks &amp; gateways</button>
+    </nav>
+
+    <section class="panel" id="panel" role="tabpanel" aria-labelledby="tab-triage" tabindex="0"></section>
+
+    <p class="foot-note">
+      Ordered by urgency, then confidence. <strong>Urgency is time-criticality, not severity</strong> — someone at
+      “visit this week” may be less well than someone at “contact today”, but has longer before it matters.
+      Every score is computed against that resident's own 28-day baseline, never a population average.
+      Confidence falls when a sensor is unhealthy or a baseline is young; it is a measure of how far to trust the row,
+      not of how unwell someone is.
+      <strong>All figures on this page are synthetic demonstration data.</strong>
+    </p>
+  </div>
+
+  <!-- detail sheet lives INSIDE .viz-root so CSS custom properties resolve -->
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+    <div class="sheet-card" id="sheetCard"></div>
+  </div>
+</div>
+
+<script type="module">
+import { META, SENIORS, DEVICES, BLOCKS, GATEWAYS } from './data.js';
+import { baselineSpark, declineIndexChart, sensorConditionChart, miniTrend, tableView, tableViewFor } from './charts.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* Four alarm priorities (ISA-18.2 caps at four) plus a non-alarm resting state.
+   Each carries icon + label + colour — never colour alone. */
+const URG = {
+  critical:{cls:'badge--critical', ico:'●', rank:4},
+  high:    {cls:'badge--high',     ico:'▲', rank:3},
+  medium:  {cls:'badge--medium',   ico:'◆', rank:2},
+  low:     {cls:'badge--low',      ico:'○', rank:1},
+  none:    {cls:'badge--none',     ico:'·', rank:0}
+};
+const SEV = { critical:'sev--critical', degraded:'sev--degraded', minor:'sev--minor' };
+
+/* The page is watched for a whole shift. Every relative time is derived at
+   render from an elapsed clock, never a frozen string. */
+const BOOT = Date.now();
+const elapsedMin = () => Math.floor((Date.now() - BOOT) / 60000);
+function hoursSince(stamp){
+  if (!stamp) return undefined;                 // absent stays absent
+  const rel = /^(\d+)\s*(min|minute|hr|hour|day)s?\s+ago$/i.exec(String(stamp).trim());
+  if (rel){
+    const n = +rel[1], u = rel[2].toLowerCase();
+    const h = u.startsWith('min') ? n/60 : u.startsWith('day') ? n*24 : n;
+    return h + elapsedMin()/60;                 // and it keeps ageing
+  }
+  const m = /(\d{1,2})\s+(\w{3})/.exec(stamp);
+  if (!m) return undefined;
+  const MON = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+  if (!(m[2] in MON)) return undefined;
+  const then = new Date(2026, MON[m[2]], +m[1]);
+  return Math.max(0, Math.round((new Date(2026,11,29) - then)/36e5) + elapsedMin()/60);
+}
+function agoWords(h){
+  if (h == null) return 'unknown';
+  if (h * 3600 < 60) return 'just now';
+  if (h < 1)  return `${Math.round(h*60)} min ago`;
+  if (h < 48) return `${Math.round(h)} hr ago`;
+  return `${Math.round(h/24)} days ago`;
+}
+
+const badge = s => `<span class="badge ${URG[s.urgency].cls}"><span class="badge-ico" aria-hidden="true">${URG[s.urgency].ico}</span>${esc(s.urgencyLabel)}</span>`;
+
+function conf(s){
+  return `<span class="conf">
+    <span class="conf-bar" aria-hidden="true"><i style="--w:${Math.max(0,Math.min(100,s.confidence))}%"></i></span>
+    <span class="conf-val num">${s.confidence}%</span>
+  </span>${s.confidenceLimiter ? `<span class="conf-note">${esc(s.confidenceLimiter)}</span>` : ''}`;
+}
+
+function trendOne(v, label, weeks, horizon){
+  /* negative trend = declining = WORSE. Never green. */
+  const cls = v < 0 ? 'trend--worse' : v > 0 ? 'trend--better' : 'trend--flat';
+  const arrow = v < 0 ? '↓' : v > 0 ? '↑' : '→';
+  const wk = (v !== 0 && weeks) ? ` · ${weeks}w` : '';
+  return `<span class="trend ${cls}"><span aria-hidden="true">${arrow}</span> ${esc(label)}${wk}
+    <span class="muted">${esc(horizon)}</span></span>`;
+}
+const trendPair = s => `<span class="trend-pair">
+    ${trendOne(s.trend30, s.trendLabel30, s.weeksInTrend, 'this month')}
+    ${trendOne(s.trendAll, s.trendLabelAll, null, 'to date')}
+  </span>`;
+
+function agentCell(s){
+  if (s.agentRequest){
+    return `<span class="agent-cell">
+      <span class="agent-ask-title">Needs your decision</span>
+      <span class="agent-ask-body">${esc(s.agentRequest.ask)}</span>
+    </span>`;
+  }
+  if (s.agentCase){
+    const c = s.agentCase;
+    const stalled = c.outcome === 'stalled' ? ' <span class="is-stale">stalled</span>' : '';
+    return `<span class="agent-cell">
+      <span class="agent-pathway">${esc(c.pathway)}</span>
+      <span class="agent-stage">${esc(c.stage)} · step ${c.stageIndex+1} of ${c.stages.length}${stalled}</span>
+    </span>`;
+  }
+  return `<span class="muted">No open case</span>`;
+}
+
+/* #50 reversible commitment, #41 feedback. Decisions apply locally and can be
+   undone for 10s. Nothing leaves this page — a real build posts to the case API. */
+const decisions = new Map();
+const UNDO_MS = 10000;
+let tickUndo = null;
+const undoLeft = d => Math.max(0, UNDO_MS - (Date.now() - d.at));
+function decide(id, choice){
+  const s = SENIORS.find(x => String(x.id) === String(id));
+  if (!s) return;
+  decisions.set(String(id), { choice, at: Date.now(), committed: false });
+  setTimeout(() => { const d = decisions.get(String(id)); if (d) d.committed = true; render(); }, UNDO_MS + 50);
+  clearInterval(tickUndo);
+  tickUndo = setInterval(() => {
+    let live = false;
+    document.querySelectorAll('[data-undo]').forEach(btn => {
+      const d = decisions.get(btn.dataset.undo);
+      if (d && !d.committed){ live = true; btn.textContent = `Undo (${Math.ceil(undoLeft(d)/1000)}s)`; }
+    });
+    if (!live) clearInterval(tickUndo);
+  }, 1000);
+  render();
+  /* The decision may have been taken from inside the sheet; refresh it so the
+     operator sees the outcome where they clicked, not only on the tab behind. */
+  if (!$('#sheet').hidden && openId === String(id)) openSheet(id, lastOpener);
+  const card = document.querySelector(`[data-decided="${id}"]`);
+  if (card) card.classList.add('just-changed');
+}
+function undo(id){
+  decisions.delete(String(id)); render();
+  if (!$('#sheet').hidden && openId === String(id)) openSheet(id, lastOpener);
+}
+
+const byUrgency = (a,b) => URG[b.urgency].rank - URG[a.urgency].rank || b.confidence - a.confidence;
+
+/* ---------- views ---------- */
+function viewTriage(){
+  /* #14 non-actionable information is not an alarm. Steady residents collapse
+     out of the queue; they are still one click away. */
+  let all = [...SENIORS].sort(byUrgency);
+  if (blockFilter) all = all.filter(s => s.block === blockFilter);
+  const rows = showSteady ? all : all.filter(s => s.urgency !== 'none');
+  const steadyAll = all.filter(s => s.urgency === 'none');   // control persists either way
+  return `${blockFilter ? `<p class="filter-note">Showing the ${monitored(blockFilter)} ${monitored(blockFilter) === 1 ? 'resident' : 'residents'} in ${esc(blockFilter)} with a monitoring record ·
+    <button type="button" class="ask-btn ask-btn--link" id="clearFilter">Show all residents</button></p>` : ''}
+  <table class="dtable">
+    <thead><tr>
+      <th scope="col">Resident</th><th scope="col">Urgency</th><th scope="col">Confidence</th>
+      <th scope="col">Trend</th><th scope="col">Agent</th><th scope="col">Why</th><th scope="col">Last contact</th>
+    </tr></thead>
+    <tbody>${rows.map(s => `<tr class="row" data-id="${s.id}" tabindex="0" aria-label="Open ${esc(s.name)}">
+      <td class="row-id">
+        <div class="row-name">${esc(s.name)}</div>
+        <div class="row-sub">${esc(s.unit)} · ${s.age}${s.dataStale ? ' · <span class="is-stale">data stale</span>' : ''}</div>
+      </td>
+      <td>${badge(s)}</td>
+      <td>${conf(s)}</td>
+      <td>${trendPair(s)}${miniTrend(s.declineIndex, { higherIsWorse: true })}</td>
+      <td>${agentCell(s)}</td>
+      <td class="muted">${esc(s.reason)}</td>
+      <td class="nowrap muted${(s.lastContactHours + elapsedMin()/60) > 48 ? ' is-stale' : ''}" data-age-h="${s.lastContactHours}">${esc(agoWords(s.lastContactHours + elapsedMin()/60))}</td>
+    </tr>`).join('')}
+    ${steadyAll.length ? `<tr class="row--steady" data-steady="1" tabindex="0" role="button" aria-expanded="${showSteady}">
+      <td colspan="7" class="muted">${showSteady
+        ? `Hide the ${steadyAll.length} steady ${steadyAll.length === 1 ? 'resident' : 'residents'}`
+        : `Steady — ${steadyAll.length} ${steadyAll.length === 1 ? 'resident needs' : 'residents need'} nothing this week:
+           ${steadyAll.map(s => esc(s.name)).join(', ')}. <span class="muted">Open to review.</span>`}</td>
+    </tr>` : ''}</tbody></table>`;
+}
+
+/* ONE template for the ask block. It previously existed twice and only the copy
+   on this tab was wired, so Approve worked here and silently did nothing in the
+   sheet — a control that works in one place and fails in another (#42). */
+function askBlock(s, withEvidenceLink){
+  return `<div class="agent-ask" data-id="${s.id}">
+    <div class="agent-ask-title">${esc(s.name)} · ${esc(s.unit)} ${badge(s)}</div>
+    <p class="agent-ask-body"><strong>${esc(s.agentRequest.ask)}</strong></p>
+    <p class="muted">${esc(s.agentRequest.rationale)}</p>
+    <p class="ask-trust">${conf(s)} · ${trendOne(s.trend30, s.trendLabel30, s.weeksInTrend, 'this month')} · last contact ${esc(agoWords(s.lastContactHours + elapsedMin()/60))}</p>
+    <div class="ask-actions">
+      ${s.agentRequest.options.map((o,i) => {
+        const destructive = /^(decline|no|refuse|reject)\b/i.test(o);
+        const cls = destructive ? ' ask-btn--decline' : (i===0 ? ' ask-btn--primary' : '');
+        return `<button type="button" class="ask-btn${cls}" data-decide="${s.id}" data-choice="${esc(o)}">${esc(o)}</button>`;
+      }).join('')}
+      ${withEvidenceLink ? `<button type="button" class="ask-btn ask-btn--link" data-open="${s.id}">See the evidence</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function viewAsks(){
+  const list = SENIORS.filter(s => s.agentRequest).sort(byUrgency);
+  if (!list.length) return `<p class="empty-state">Nothing is waiting on you. The agent is handling every open case.</p>`;
+  return `<div class="askgrid">${list.map(s => {
+      const d = decisions.get(String(s.id));
+      if (d) return `<div class="agent-ask is-decided" data-decided="${s.id}">
+        <div class="agent-ask-title">${esc(s.name)} · ${esc(s.unit)}</div>
+        <p class="agent-ask-body"><strong>${esc(d.choice)}</strong> — recorded ${esc(agoWords((Date.now()-d.at)/36e5))}</p>
+        <div class="ask-actions">${d.committed ? '<span class="muted">Committed</span>'
+          : `<button type="button" class="ask-btn" data-undo="${s.id}">Undo (${Math.ceil(undoLeft(d)/1000)}s)</button>`}</div>
+      </div>`;
+      return askBlock(s, true);}).join('')}</div>
+    <p class="foot-note">The agent proposes; a person decides. Nothing is sent to a partner organisation without approval here.</p>`;
+}
+
+function viewDevices(){
+  return `${blockFilter ? `<p class="filter-note">Showing the ${monitored(blockFilter)} ${monitored(blockFilter) === 1 ? 'resident' : 'residents'} in ${esc(blockFilter)} with a monitoring record ·
+    <button type="button" class="ask-btn ask-btn--link" id="clearFilter">Show all residents</button></p>` : ''}
+  <table class="dtable">
+    <thead><tr>
+      <th scope="col">Resident</th><th scope="col">Which sensor</th><th scope="col">State</th>
+      <th scope="col">What we think it is</th><th scope="col">Condition</th><th scope="col">Do this</th>
+    </tr></thead>
+    <tbody>${DEVICES.map(d => `<tr class="row" data-id="${d.seniorId}" tabindex="0" aria-label="Open ${esc(d.seniorName)}">
+      <td class="row-id"><div class="row-name">${esc(d.seniorName)}</div><div class="row-sub">${esc(d.unit)}</div></td>
+      <td><div class="row-name">${esc(d.node)}</div><div class="row-sub">${esc(d.nodeType)}</div></td>
+      <td><span class="sev ${SEV[d.severity]}"><span class="badge-ico" aria-hidden="true">${d.severity==='critical'?'●':d.severity==='degraded'?'▲':'○'}</span>${esc(d.severity)}</span>
+          <div class="row-sub">${esc(d.issue)}</div></td>
+      <td class="muted">${esc(d.diagnosis)}</td>
+      <td>${sensorConditionChart({name:d.node, batteryPct:d.batteryPct, rssi:d.rssi, lastSeenHours:hoursSince(d.lastSeen), uptimePct30d:d.uptimePct30d, batterySeries:d.batterySeries, lastSeen:d.lastSeen})}</td>
+      <td class="muted">${esc(d.action)}</td>
+    </tr>`).join('')}</tbody></table>
+    <p class="foot-note">A faulty sensor never raises a resident's urgency — it lowers confidence and opens a maintenance ticket.
+    Where one node reports no activity and another reports movement, we treat the sensor as broken, not the resident.</p>`;
+}
+
+/* The block aggregates describe everyone enrolled; SENIORS holds only those with
+   sensors fitted. Making the card clickable exposed the gap, so state it (#58). */
+const monitored = blockName => SENIORS.filter(s => s.block === blockName).length;
+
+function viewBlocks(){
+  const gw = Object.fromEntries(GATEWAYS.map(g => [g.id, g]));
+  const ranked = [...BLOCKS].sort((a,b) => (b.byUrgency.critical - a.byUrgency.critical) || (b.byUrgency.high - a.byUrgency.high));
+  return `<div class="blockgrid">${ranked.map(b => {
+    const g = gw[b.gatewayId] || {};
+    const u = b.byUrgency;
+    const segs = [['critical',u.critical],['high',u.high],['medium',u.medium],['low',u.low],['none',u.none]];
+    const tot = segs.reduce((a,[,v]) => a+v, 0) || 1;
+    return `<div class="blockcard" tabindex="0" role="button" data-block="${esc(b.name)}" aria-label="Show the ${u.critical+u.high} residents needing action in ${esc(b.name)}">
+      <div class="block-name">${esc(b.name)}</div>
+      <div class="block-sub">${b.seniorsEnrolled} residents · <strong>${monitored(b.name)} with monitoring</strong> · ${esc(b.note)}</div>
+      <div class="block-bars" role="img" aria-label="${segs.map(([k,v]) => `${v} ${k}`).join(', ')}">
+        ${segs.map(([k,v]) => `<i class="seg-${k}" style="flex:${v}"></i>`).join('')}
+      </div>
+      <div class="block-sub num">${u.critical+u.high} need action · ${u.medium} this week</div>
+      <div class="gw">
+        <span class="gw-dot gw-dot--${esc(g.status||'offline')}" aria-hidden="true"></span>
+        <span><strong>${esc(g.id||'—')}</strong> ${esc(g.statusLabel||'unknown')}</span>
+      </div>
+      <div class="gw-meta num">${esc(g.model||'')} · ${g.nodesOnline ?? '—'}/${g.nodesTotal ?? '—'} nodes online · ${g.uptimePct30d ?? '—'}% uptime 30d</div>
+      <div class="gw-meta${g.lastSeenHours > 1 ? ' is-stale' : ''}">Last seen ${esc(g.lastSeen||'—')} · avg signal ${g.rssiAvg ?? '—'} dBm</div>
+      ${g.note ? `<div class="gw-meta muted">${esc(g.note)}</div>` : ''}
+    </div>`;}).join('')}</div>
+    <p class="foot-note">Block view is aggregated for door-knocking teams — a block is prioritised, not a person.
+    A gateway that drops takes every node in its block offline, so its condition is shown beside the residents who depend on it.</p>`;
+}
+
+/* ---------- detail sheet ---------- */
+let openId = null;
+function openSheet(id, opener){
+  openId = String(id);
+  const s = SENIORS.find(x => String(x.id) === String(id));
+  if (!s) return;
+  const myDevices = DEVICES.filter(d => String(d.seniorId) === String(s.id));
+
+  $('#sheetCard').innerHTML = `
+    <div class="sheet-head">
+      <div>
+        <h2 id="sheetTitle">${esc(s.name)}</h2>
+        <p class="row-sub">${esc(s.unit)} · age ${s.age} · ${esc(s.block)}</p>
+        <p style="margin:10px 0 0">${badge(s)} ${conf(s)}</p>
+        <p style="margin:8px 0 0">${trendPair(s)}</p>
+      </div>
+      <button class="sheet-close" id="sheetClose" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="sheet-body">
+      <p class="sheet-lede">${esc(s.reason)}</p>
+
+      ${s.agentRequest && !decisions.has(String(s.id)) ? askBlock(s, false) : ''}
+      ${s.agentRequest && decisions.has(String(s.id)) ? `<p class="muted">Decision recorded: <strong>${esc(decisions.get(String(s.id)).choice)}</strong></p>` : ''}
+
+      <h3 class="sec-title">Why we are saying this</h3>
+      <div class="evidence">${(s.evidence||[]).map(e => `<div class="evi-row">
+        <span class="evi-src">${esc(e.source)}</span>
+        <span class="evi-weight num" title="How far this source is trusted">×${e.weight}</span>
+        <span class="hist-text">${esc(e.detail)}</span>
+        <span class="hist-at nowrap">${esc(e.at)}</span>
+      </div>`).join('') || '<p class="muted">No supporting evidence recorded.</p>'}</div>
+
+      ${s.agentCase ? `<h3 class="sec-title">Case progress — ${esc(s.agentCase.pathway)}</h3>
+      <div class="pipeline">${s.agentCase.stages.map((st,i) =>
+        `<span class="pipe-step ${i < s.agentCase.stageIndex ? 'is-done' : i === s.agentCase.stageIndex ? 'is-now' : ''}">${esc(st)}</span>`
+      ).join('')}</div>
+      <p class="muted">Opened ${esc(s.agentCase.opened)} · last step ${esc(s.agentCase.lastStep)}${s.agentCase.outcome ? ` · <strong>${esc(s.agentCase.outcome)}</strong>` : ''}</p>` : ''}
+
+      <h3 class="sec-title">Overall direction — 90 days, with this month marked</h3>
+      ${declineIndexChart(s.declineIndex, { higherIsWorse: true })}
+      ${tableViewFor('decline', s.declineIndex, { recentDays: 30 })}
+
+      ${(s.metrics||[]).length ? `<h3 class="sec-title">Against their own baseline — last 28 days</h3>
+      <div class="chart-grid">${s.metrics.map(m => `<div class="chart-card">
+          <div class="chart-head"><span class="chart-name">${esc(m.name)}</span><span class="chart-val num">${m.current} ${esc(m.unit)}</span></div>
+          ${baselineSpark(m)}
+          <div class="chart-foot num">usual ${(m.median-2*m.mad).toFixed(1)}–${(m.median+2*m.mad).toFixed(1)} · now <strong>${m.current}</strong></div>
+          ${tableView(m)}
+        </div>`).join('')}</div>` : `<p class="empty-state">No baseline yet — scoring begins at day 14.</p>`}
+
+      ${myDevices.length ? `<h3 class="sec-title">Sensors in this flat</h3>
+      <div class="chart-grid">${myDevices.map(d => `<div class="chart-card">
+        <div class="chart-head"><span class="chart-name">${esc(d.node)}</span><span class="sev ${SEV[d.severity]}">${esc(d.severity)}</span></div>
+        <p class="row-sub">${esc(d.nodeType)}</p>
+        ${sensorConditionChart({name:d.node, batteryPct:d.batteryPct, rssi:d.rssi, lastSeenHours:hoursSince(d.lastSeen), uptimePct30d:d.uptimePct30d, batterySeries:d.batterySeries, lastSeen:d.lastSeen})}
+        <p class="muted">${esc(d.issue)} — ${esc(d.diagnosis)}</p>
+      </div>`).join('')}</div>` : ''}
+
+      <h3 class="sec-title">Everything the agent has done</h3>
+      <div class="hist">${(s.agentHistory||[]).map(h => `<div class="hist-row">
+        <span class="hist-at nowrap">${esc(h.at)}</span>
+        <span class="hist-actor">${esc(h.actor)}</span>
+        <span class="hist-text">${esc(h.action)}${h.outcome ? ` <span class="muted">— ${esc(h.outcome)}</span>` : ''}</span>
+      </div>`).join('') || '<p class="muted">No actions recorded yet.</p>'}</div>
+    </div>`;
+
+  lastOpener = opener || document.activeElement;
+  $('#sheet').hidden = false;
+  $('#sheetCard').scrollTop = 0;      // only scrollable once visible
+  $('#sheet').scrollTop = 0;
+  $('.wrap').inert = true;              // nothing behind the dialog is reachable
+  $('#sheetClose').onclick = closeSheet;
+  $('#sheetClose').focus();
+}
+let lastOpener = null;
+function closeSheet(){
+  if ($('#sheet').hidden) return;
+  openId = null;
+  $('#sheet').hidden = true;
+  $('.wrap').inert = false;
+  if (lastOpener && lastOpener.isConnected) lastOpener.focus();   // give the queue position back
+  lastOpener = null;
+}
+/* Tab cycles at the dialog boundary rather than escaping it. */
+$('#sheet').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const f = [...$('#sheetCard').querySelectorAll('button, [href], summary, [tabindex]:not([tabindex="-1"])')]
+            .filter(el => el.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+});
+
+/* ---------- chrome ---------- */
+function renderTiles(){
+  const needAction = SENIORS.filter(s => s.urgency==='critical' || s.urgency==='high').length;
+  const asks       = SENIORS.filter(s => s.agentRequest && !decisions.has(String(s.id))).length;
+  const declining  = SENIORS.filter(s => s.trend30 < 0).length;
+  const improving  = SENIORS.filter(s => s.trend30 > 0 || s.trendAll > 0).length;
+  const t = [
+    {lab:'Need action now', val:needAction, note:'Dispatch or contact today'},
+    {lab:'Awaiting your decision', val:asks, note:'The agent cannot proceed alone'},
+    {lab:'Declining this month', val:declining, note:`${improving} improving`},
+    {lab:'Improving', val:improving, note:'Interventions that are working'},
+    {lab:'Sensors to service', val:DEVICES.length, note:'Maintenance, not clinical', quiet:true}
+  ];
+  $('#tiles').innerHTML = t.map(x => `<div class="tile${x.quiet ? ' tile--quiet' : ''}">
+    <div class="tile-lab">${esc(x.lab)}</div>
+    <div class="tile-val num">${x.val}</div>
+    <div class="tile-note">${esc(x.note)}</div>
+  </div>`).join('');
+}
+
+function renderMeta(){
+  const now = new Date(Date.now());
+  const clock = now.toLocaleString('en-SG', { weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit', hour12:true });
+  $('#metaStrip').innerHTML = `${esc(META.subRegion)} · ${META.enrolled.toLocaleString()} residents enrolled ·
+    ${esc(META.operatorName)} · ${esc(clock)}
+    <span class="muted">· alerts today ${META.alertLoadToday} vs ${META.alertLoad14dAvg} typical</span>`;
+  const f = $('#freshness');
+  const age = META.dataFreshMinutes + elapsedMin();
+  f.className = `chip-freshness${age > 30 ? ' is-stale' : ''}`;
+  f.innerHTML = `Data ${esc(agoWords(age/60))}${age > 30 ? ' — check feed' : ''}`;
+}
+
+let tab = 'triage';
+let showSteady = false;
+let blockFilter = null;
+function render(){
+  /* Any full re-render destroys the focused element. A keyboard operator must
+     not lose their place in the queue because a background timer fired (#31). */
+  const act = document.activeElement;
+  const keep = act && act !== document.body
+    ? { id: act.dataset?.id, steady: act.hasAttribute?.('data-steady'),
+        block: act.dataset?.block, tag: act.tagName }
+    : null;
+  renderMeta(); renderTiles();
+  $('#panel').innerHTML = tab==='triage' ? viewTriage()
+                        : tab==='asks'   ? viewAsks()
+                        : tab==='devices'? viewDevices()
+                        : viewBlocks();
+  $('#panel').querySelectorAll('.row:not([data-steady])').forEach(r => {
+    const go = () => openSheet(r.dataset.id, r);
+    r.addEventListener('click', go);
+    r.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } });
+  });
+  $('#panel').querySelectorAll('[data-open]').forEach(b =>
+    b.addEventListener('click', e => { e.stopPropagation(); openSheet(b.dataset.open, b); }));
+  if (keep){
+    const back = keep.steady ? $('#panel').querySelector('[data-steady]')
+               : keep.block  ? $('#panel').querySelector(`[data-block="${CSS.escape(keep.block)}"]`)
+               : keep.id     ? $('#panel').querySelector(`[data-id="${CSS.escape(keep.id)}"]`)
+               : null;
+    if (back) back.focus({ preventScroll: true });
+  }
+  const cf = $('#clearFilter'); if (cf) cf.addEventListener('click', () => { blockFilter = null; render(); });
+  $('#panel').querySelectorAll('[data-block]').forEach(c => {
+    const go = () => { blockFilter = c.dataset.block; tab = 'triage';
+      TABS.forEach(x => { const on = x.dataset.tab === 'triage'; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; });
+      render(); };
+    c.addEventListener('click', go);
+    c.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } });
+  });
+  const steadyRow = $('#panel').querySelector('[data-steady]');
+  if (steadyRow){
+    const toggle = () => { showSteady = !showSteady; render();
+      const r = $('#panel').querySelector('[data-steady]'); if (r) r.focus(); };
+    steadyRow.addEventListener('click', toggle);
+    steadyRow.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggle(); }
+    });
+  }
+}
+
+const TABS = [...document.querySelectorAll('.tab')];
+TABS.forEach((b,i) => {
+  b.id = `tab-${b.dataset.tab}`;
+  b.setAttribute('aria-controls', 'panel');
+  b.tabIndex = b.getAttribute('aria-selected') === 'true' ? 0 : -1;
+  b.addEventListener('click', () => selectTab(b));
+  /* single tab stop, arrow keys move between tabs — the pattern role=tablist implies */
+  b.addEventListener('keydown', e => {
+    const k = {ArrowRight:1, ArrowLeft:-1, Home:'first', End:'last'}[e.key];
+    if (k === undefined) return;
+    e.preventDefault();
+    const t = k === 'first' ? TABS[0] : k === 'last' ? TABS[TABS.length-1]
+            : TABS[(i + k + TABS.length) % TABS.length];
+    selectTab(t); t.focus();
+  });
+});
+function selectTab(b){
+  tab = b.dataset.tab;
+  TABS.forEach(x => { const on = x === b; x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1; });
+  $('#panel').setAttribute('aria-labelledby', b.id);
+  render();
+}
+$('#sheet').addEventListener('click', e => { if (e.target === $('#sheet')) closeSheet(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+const tb = $('#themeBtn');
+const applyTheme = t => { document.documentElement.setAttribute('data-theme', t); tb.textContent = t === 'dark' ? 'Light' : 'Dark'; };
+tb.addEventListener('click', () => {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem('gotong-theme', next); } catch {}
+});
+try { const t = localStorage.getItem('gotong-theme'); if (t) applyTheme(t); } catch {}
+
+/* Delegated once, on document — covers #panel and #sheet alike, now and for any
+   surface added later. The previous per-panel binding is how the sheet's buttons
+   ended up carrying the right attribute and no listener. */
+document.addEventListener('click', e => {
+  const d = e.target.closest?.('[data-decide]');
+  if (d){ e.stopPropagation(); decide(d.dataset.decide, d.dataset.choice); return; }
+  const u = e.target.closest?.('[data-undo]');
+  if (u){ e.stopPropagation(); undo(u.dataset.undo); }
+});
+
+render();
+/* #26/#52 — a shift is hours long; relative times must keep moving. */
+setInterval(() => {
+  if (!$('#sheet').hidden) return;
+  /* Update only the text that carries time. A full re-render destroys the
+     focused element and any open <details>. */
+  renderMeta();
+  $('#panel').querySelectorAll('[data-age-h]').forEach(td => {
+    const h = +td.dataset.ageH + elapsedMin()/60;
+    td.textContent = agoWords(h);
+    td.classList.toggle('is-stale', h > 48);
+  });
+  $('#panel').querySelectorAll('[data-undo]').forEach(b => {
+    const d = decisions.get(b.dataset.undo);
+    if (d) b.textContent = `Undo (${Math.ceil(undoLeft(d)/1000)}s)`;
+  });
+}, 30000);
+</script>
+</body>
+</html>
