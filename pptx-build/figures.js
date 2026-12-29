@@ -27,9 +27,8 @@
 // through theme.textY, which corrects for PowerPoint putting the first baseline
 // 0.75 x lineSpacing below the top of the box.
 
-// content.js now reports border-corrected geometry, so this is a no-op kept for the four call sites.
-const BORDER = 0;
-
+// content.js resolves every child against its parent's PADDING box and every
+// `right:` offset into a real left edge, so nothing here adjusts a coordinate.
 const P = (px) => px / 108;          // px -> inches
 const FS = (px) => (px * 2) / 3;     // px -> points
 const B3 = 2;                        // a 3px border   -> 2pt
@@ -97,10 +96,9 @@ function T(sl, ctx, slide, o) {
 }
 
 // a text child of a box or card, placed from its own resolved geometry
-function item(sl, ctx, slide, it, color, inset) {
-  const d = inset ? BORDER : 0;
+function item(sl, ctx, slide, it, color) {
   T(sl, ctx, slide, {
-    x: it.x + d, y: it.y + d, w: it.w, text: it.text,
+    x: it.x, y: it.y, w: it.w, text: it.text,
     cls: it.cls, color: color, align: it.align || "left",
   });
 }
@@ -116,11 +114,19 @@ function roundRect(sl, ctx, x, y, w, h, r, fill, line) {
   sl.addShape(r ? ctx.pres.ShapeType.roundRect : ctx.pres.ShapeType.rect, o);
 }
 
-function hair(sl, ctx, slide, x, y, w, color) {
-  sl.addShape(ctx.pres.ShapeType.line, {
-    x: P(x), y: P(y), w: P(w), h: 0,
-    line: { color: color || ctx.theme.ink(slide), width: B15 },
-  });
+// opt: { color, widthPx, opacity } — widthPx and opacity default to the .hair
+// rule (1.5px, fully opaque). An 8-digit hex renders black in pptxgenjs, so
+// translucency goes through `transparency`, never through the colour.
+function hair(sl, ctx, slide, x, y, w, opt) {
+  opt = opt || {};
+  const line = {
+    color: opt.color || ctx.theme.ink(slide),
+    width: opt.widthPx != null ? Math.max(0.25, FS(opt.widthPx)) : B15,
+  };
+  if (opt.opacity != null && opt.opacity < 1) {
+    line.transparency = Math.round((1 - opt.opacity) * 100);
+  }
+  sl.addShape(ctx.pres.ShapeType.line, { x: P(x), y: P(y), w: P(w), h: 0, line: line });
 }
 
 // THE signature element: a white tab-pill straddling a card's top edge, carrying
@@ -180,25 +186,13 @@ function drawBoxes(sl, ctx, slide) {
   const T_ = ctx.theme, I = T_.ink(slide);
   (slide.boxes || []).forEach((b) => {
     roundRect(sl, ctx, b.x, b.y, b.w, b.h, 28, null, { color: I, width: B3 });
-    (b.hairs || []).forEach((h) => hair(sl, ctx, slide, b.x + BORDER, h.y + BORDER, h.w));
+    (b.hairs || []).forEach((h) =>
+      hair(sl, ctx, slide, h.x != null ? h.x : b.x + (b.border || 0), h.y, h.w));
     // items carries every text child in document order, each with its own
-    // geometry and class, so headings, metrics, captions, verbs, glosses and
-    // row labels all land exactly where the HTML puts them.
-    //
-    // ONE EXCEPTION. content.js does not resolve a CSS `right:` offset — it
-    // returns the PARENT's x and align "left" — so the right-hand count in a
-    // rows box would pile up on its own label. Those are identified from
-    // b.rows, which pairs them, and set flush to the panel's right padding.
-    // >>> Delete this branch once content.js resolves `right:` as documented. <<<
-    const rightVals = new Set((b.rows || []).map((r) => r.value));
-    (b.items || []).forEach((it) => {
-      if (rightVals.has(it.text) && /\bch\b/.test(it.cls || "") && it.x <= b.x) {
-        T(sl, ctx, slide, { x: b.x + BORDER, y: it.y + BORDER,
-          w: b.w - BORDER * 2 - 28, text: it.text, cls: it.cls, color: I, align: "right" });
-      } else {
-        item(sl, ctx, slide, it, I, true);
-      }
-    });
+    // resolved geometry, class and alignment — so headings, metrics, captions,
+    // verbs, glosses, row labels and the right-aligned counts all land exactly
+    // where the HTML puts them, with nothing adjusted here.
+    (b.items || []).forEach((it) => item(sl, ctx, slide, it, I));
     if ((b.steps || []).length) badges(sl, ctx, slide, b, b.steps);
   });
 }
@@ -321,26 +315,25 @@ function svgText(sl, ctx, slide, ox, oy, t, fallbackInk) {
   });
 }
 
-function drawSvg(sl, ctx, slide, svg, strokeFilled) {
+function drawSvg(sl, ctx, slide, svg) {
   if (!svg) return;
   const T_ = ctx.theme, I = T_.ink(slide);
   const ox = svg.x, oy = svg.y;
 
-  // Gridlines come from content.chart.lines (svg-local coords, inherited stroke).
-  (svg.lines || []).forEach((l) =>
-    hair(sl, ctx, slide, ox + l.x1, oy + l.y1, (l.x2 - l.x1), hex(l.stroke || "#FFFFFF")));
 
-  // content.js does not report a rect's stroke, so it is inferred: an unfilled
-  // rect is an outline and is always stroked, while a FILLED rect is stroked
-  // only in the diagram, whose vocabulary is 3pt panels in the opposite ink.
-  // The chart's bars and legend chips are flat fills with no outline.
-  // >>> Drop this inference the moment content.chart.rects carries `stroke`. <<<
+  // Gridlines, with the stroke, width and opacity the <g> chain hands down.
+  (svg.lines || []).forEach((l) =>
+    hair(sl, ctx, slide, ox + l.x1, oy + l.y1, l.x2 - l.x1,
+      { color: hex(l.stroke || "#FFFFFF"), widthPx: l.width, opacity: l.opacity }));
+
+  // Fill and stroke are both read, never inferred: "" means no stroke, and a
+  // rect may be filled AND stroked (slide 18's sage destination boxes are).
   (svg.rects || []).forEach((r) => {
     const filled = r.fill && r.fill !== "none";
-    const stroke = r.stroke !== "none" && (!filled || strokeFilled);
     roundRect(sl, ctx, ox + r.x, oy + r.y, r.w, r.h, r.rx || 0,
       filled ? hex(r.fill) : null,
-      stroke ? { color: hex(r.stroke || "#FFFFFF"), width: B3, dash: r.dashed } : null);
+      r.stroke ? { color: hex(r.stroke), width: FS(r.strokeWidth || 3),
+                   dash: !!(r.dash || r.dashed) } : null);
   });
 
   (svg.paths || []).forEach((p) => {
@@ -397,8 +390,8 @@ function draw(sl, slide, ctx) {
   drawBoxes(sl, ctx, slide);
   drawCards(sl, ctx, slide);
   drawTable(sl, ctx, slide);
-  drawSvg(sl, ctx, slide, slide.chart, false);
-  drawSvg(sl, ctx, slide, slide.diagram, true);
+  drawSvg(sl, ctx, slide, slide.chart);
+  drawSvg(sl, ctx, slide, slide.diagram);
   drawTeam(sl, ctx, slide);
   drawAsks(sl, ctx, slide);
   (slide.captions || []).forEach((c) =>
@@ -429,6 +422,12 @@ function alibabaDeploymentSlide(ctx, afterSlide) {
   if (!fs.existsSync(img)) return;
   ctx._aliSlideAdded = true;
 
+  // >>> RENDER FILENAMES STOP MATCHING SLIDE NUMBERS HERE. <<<
+  // This addSlide is outside build.js's loop (which is what the COUNT line on
+  // every build reports), so the deck is 35 slides against the HTML's 34. In
+  // _render-*\SlideNN.PNG, NN tracks the deck up to 18; this diagram is
+  // Slide19.PNG; and from HTML slide 19 onwards NN = slide number + 1.
+  // HTML slide 34 is Slide35.PNG. Do not read a render folder without this.
   const sl = ctx.pres.addSlide();
   // theme.background picks its wash by slide NUMBER against the HTML's own slide
   // list, and this slide has no counterpart there — so it is given n:1, the
@@ -457,4 +456,4 @@ function alibabaDeploymentSlide(ctx, afterSlide) {
   ].join("\n"));
 }
 
-module.exports = { draw, P, FS, pathPoints, BORDER, OWNED_LABELS };
+module.exports = { draw, P, FS, pathPoints, OWNED_LABELS };
