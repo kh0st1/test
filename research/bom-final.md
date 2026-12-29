@@ -1,5 +1,9 @@
 # Final BOM — exact parts, tight costs
 
+> **SUPERSEDED.** This note was written in the cloud session without access to the
+> local design work. `report/FACTS.md` and `design/` are authoritative; where they
+> differ, they win. See `research/MASTER-REFERENCE.md` for the specific corrections.
+
 **29 Dec 2026. Supersedes cost figures in all earlier notes.**
 Basis: 1,000-unit order, LCSC-class sourcing. Still estimates, not quotes (both
 distributors block automated access) — but part choices are now committed, so these can be
