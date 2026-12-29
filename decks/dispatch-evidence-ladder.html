@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gotong — Dispatch / Evidence Ladder</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+/* ===================================================================
+   DISPATCH — design system tokens
+   Every value below is taken literally from style-c-dispatch.md.
+   =================================================================== */
+:root{
+  /* palette */
+  --ink:         #0E0F10;
+  --paper:       #F6F7F8;
+  --signal:      #FF4A1C;
+  --signal-deep: #B32E0C;
+  --slate:       #3F4A55;
+  --mist:        #DDE2E7;
+
+  /* geometry */
+  --slide-w: 1920px;
+  --slide-h: 1080px;
+  --margin-x: 120px;   /* 6.25% of width  */
+  --margin-top: 80px;  /* 7.4%  of height */
+  --margin-bot: 100px; /* 9.3%  of height */
+  --gutter: 24px;      /* 1.25% of width  */
+  --col: 118px;
+  --baseline: 24px;
+  --rule: 1.5px;
+
+  /* type */
+  --display: "Fraunces", "Instrument Serif", Georgia, serif;
+  --body:    "Inter Tight", "Inter", system-ui, sans-serif;
+  --mono:    "IBM Plex Mono", ui-monospace, monospace;
+}
+
+*{ box-sizing:border-box; margin:0; padding:0; }
+
+html,body{
+  width:100%; height:100%;
+  background:#1A1C1E;
+  overflow:hidden;
+  font-family:var(--body);
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ---------- stage: one transform, nothing else ---------- */
+.stage{
+  position:fixed; inset:0;
+  display:grid; place-items:center;
+}
+.slide{
+  position:absolute;
+  width:var(--slide-w);
+  height:var(--slide-h);
+  background:var(--paper);
+  color:var(--ink);
+  overflow:hidden;              /* no scrolling inside a slide */
+  transform-origin:center center;
+  transform:scale(var(--s,1));
+  display:none;
+}
+.slide.is-current{ display:block; }
+
+.slide--dark{
+  background:var(--ink);
+  color:var(--paper);
+  --slate:#8A949E;              /* lifted so it still passes on Ink */
+  --mist:rgba(221,226,231,.6);
+}
+
+/* ---------- grid ---------- */
+.grid{
+  position:absolute;
+  inset:var(--margin-top) var(--margin-x) var(--margin-bot);
+  display:grid;
+  grid-template-columns:repeat(12,1fr);
+  column-gap:var(--gutter);
+}
+.claim-5   { grid-column:1 / span 5; }
+.evidence-7{ grid-column:7 / span 6; }   /* col 6 empty — the hinge */
+.claim-7   { grid-column:1 / span 7; }
+.evidence-5{ grid-column:9 / span 4; }   /* col 8 empty — the hinge */
+.span-12   { grid-column:1 / span 12; }
+.span-9    { grid-column:1 / span 9; }
+.span-8    { grid-column:1 / span 8; }
+.span-4    { grid-column:1 / span 4; }
+
+/* ---------- type scale (line-heights on the 24px baseline) ---------- */
+.t-mega{
+  font-family:var(--display); font-weight:600;
+  font-size:300px; line-height:288px;              /* 12 × 24 */
+  letter-spacing:-0.02em;
+  font-variation-settings:"opsz" 144,"SOFT" 0,"WONK" 0;
+  font-variant-numeric:tabular-nums;
+  font-feature-settings:"tnum" 1;
+  margin-left:-0.055em;                            /* optical hang of leading glyph */
+}
+.t-mega--sm{ font-size:200px; line-height:192px; } /*  8 × 24 — for long figures */
+.t-title{
+  font-family:var(--display); font-weight:600;
+  font-size:80px; line-height:96px;                /*  4 × 24 */
+  letter-spacing:-0.02em;
+  font-variation-settings:"opsz" 120,"SOFT" 0,"WONK" 0;
+}
+.t-section{
+  font-family:var(--display); font-weight:600;
+  font-size:160px; line-height:168px;              /*  7 × 24 */
+  letter-spacing:-0.02em;
+  font-variation-settings:"opsz" 144,"SOFT" 0,"WONK" 0;
+  font-variant-numeric:tabular-nums;
+}
+.t-subtitle{
+  font-family:var(--body); font-weight:600;
+  font-size:44px; line-height:48px;                /*  2 × 24 */
+}
+.t-body{
+  font-family:var(--body); font-weight:400;
+  font-size:32px; line-height:48px;                /*  2 × 24 */
+}
+.t-caption{
+  font-family:var(--body); font-weight:500;
+  font-size:24px; line-height:24px;
+  color:var(--slate);
+  font-variant-numeric:tabular-nums;
+}
+/* captions that wrap get 2 × 24 leading — still on the baseline grid */
+.t-caption.wrap{ line-height:48px; }
+.t-label{
+  font-family:var(--mono); font-weight:500;
+  font-size:24px; line-height:24px;
+  text-transform:uppercase; letter-spacing:.12em;
+  color:var(--slate);
+}
+.t-mega,.t-caption,.t-label,.chart text{
+  font-variant-numeric:tabular-nums;
+  font-feature-settings:"tnum" 1;
+}
+
+/* the single accent — one per slide */
+.sig{ color:var(--signal); }
+.sig-deep{ color:var(--signal-deep); }
+
+/* ---------- furniture, identical on every content slide ---------- */
+.eyebrow{
+  position:absolute; left:var(--margin-x); top:var(--margin-top);
+}
+.ledger-rule{
+  position:absolute;
+  left:var(--margin-x); right:var(--margin-x);
+  top:calc(var(--margin-top) + 24px);
+  height:0;
+  border-top:var(--rule) solid var(--ink);
+}
+.slide--dark .ledger-rule{ border-top-color:rgba(221,226,231,.6); }
+.folio{
+  position:absolute; left:var(--margin-x); bottom:48px;   /* 2 × 24 */
+}
+.wordmark{
+  position:absolute; right:var(--margin-x); bottom:48px;
+  opacity:.6;
+}
+
+/* content block sits 72px (3 × 24) below the ledger rule */
+.body-top{ margin-top:72px; }
+
+/* ---------- small shared pieces ---------- */
+.stack > * + *{ margin-top:24px; }
+.stack-48 > * + *{ margin-top:48px; }
+.hr-mist{ height:0; border-top:var(--rule) solid var(--mist); }
+
+.figrow{ display:flex; align-items:baseline; justify-content:space-between; gap:24px; }
+.figrow .v{ font-family:var(--body); font-weight:600; font-size:32px; line-height:48px; font-variant-numeric:tabular-nums; }
+.figrow .k{ font-family:var(--body); font-weight:500; font-size:24px; line-height:24px; color:var(--slate); text-align:right; max-width:60%; }
+
+ul.plain{ list-style:none; }
+ul.plain li{ font-size:32px; line-height:48px; font-weight:400; }
+ul.plain li + li{ margin-top:24px; }
+
+/* flow (archetype E) */
+.flow{ display:grid; grid-template-columns:repeat(3,1fr); column-gap:24px; position:relative; --h3h:96px; }
+.flow .step .n{ font-family:var(--mono); font-weight:500; font-size:24px; letter-spacing:.12em; color:var(--slate); display:block; margin-bottom:24px; }
+.flow .step h3{ font-family:var(--display); font-weight:600; font-size:80px; line-height:96px; letter-spacing:-.02em; min-height:var(--h3h);
+                font-variation-settings:"opsz" 120,"SOFT" 0,"WONK" 0; margin-bottom:24px; }
+.flow .step p{ font-size:32px; line-height:48px; font-weight:400; }
+.flow-rule{ height:0; border-top:var(--rule) solid var(--mist); margin-bottom:48px; }
+
+/* flow, vertical variant */
+.flow-v .step{ display:grid; grid-template-columns:72px 1fr; column-gap:24px; align-items:start; padding:24px 0; }
+.flow-v .step + .step{ border-top:var(--rule) solid var(--mist); }
+.flow-v .step .n{ font-family:var(--mono); font-weight:500; font-size:24px; letter-spacing:.12em; color:var(--slate); padding-top:12px; }
+.flow-v .step h3{ font-family:var(--body); font-weight:600; font-size:44px; line-height:48px; margin-bottom:24px; }
+.flow-v .step p{ font-size:32px; line-height:48px; margin-top:0; }
+
+/* the single accent must win over component colours */
+.flow .step .n.sig,
+.flow-v .step .n.sig,
+.idx li.sig{ color:var(--signal); }
+
+/* index (archetype G) — carried on the 5/7 split, hinge column empty */
+.idx ul{ list-style:none; }
+.idx li{ font-size:32px; line-height:48px; color:var(--slate); padding:12px 0; border-bottom:var(--rule) solid var(--mist); }
+.idx h4{ font-family:var(--mono); font-weight:500; font-size:24px; line-height:24px; letter-spacing:.12em;
+         text-transform:uppercase; color:var(--slate); padding-bottom:24px;
+         border-bottom:var(--rule) solid var(--ink); }
+
+/* Image placeholder. Exact archetype-D geometry: column 7 start, bleeding to
+   the right edge, square corners, no shadow. The fill is a 1px diagonal hatch
+   at the Mist token — a drafting convention for "nothing here yet", not a
+   decorative gradient. repeating-linear-gradient is only the drawing method;
+   there is no colour transition anywhere in the deck. */
+.plate{
+  position:absolute;
+  left:972px;                 /* column 7 start: 120 + 6 × 142 */
+  right:0; top:152px; bottom:var(--margin-bot);
+  border:var(--rule) solid var(--ink);
+  border-right:0;
+  background:
+    repeating-linear-gradient(135deg,
+      transparent 0 23px, var(--mist) 23px 24px);
+  display:flex; align-items:flex-end;
+}
+.plate .plate-cap{
+  font-family:var(--mono); font-weight:500; font-size:24px; line-height:32px;
+  letter-spacing:.12em; text-transform:uppercase; color:var(--slate);
+  background:var(--paper);
+  border-top:var(--rule) solid var(--ink);
+  width:100%; padding:24px 24px 24px 24px;
+}
+.plate--narrow{ left:972px; }
+
+/* chart helpers */
+svg{ display:block; }
+svg text{ font-family:var(--body); }
+
+/* ---------- deck chrome (outside the slide — not slide content) ---------- */
+.chrome{
+  position:fixed; right:20px; top:14px;
+  font-family:var(--mono); font-weight:500; font-size:13px;
+  letter-spacing:.12em; text-transform:uppercase;
+  color:#8A949E; z-index:10; user-select:none;
+}
+.chrome b{ color:var(--paper); font-weight:500; }
+.hint{
+  position:fixed; left:20px; top:14px;
+  font-family:var(--mono); font-size:13px; letter-spacing:.12em;
+  text-transform:uppercase; color:#555B60; z-index:10;
+}
+
+/* ---------- speaker notes ------------------------------------------
+   Every source, caveat and elaboration lives here, inside its own slide,
+   hidden on screen. N toggles a panel; print renders them as an appendix
+   under each slide. Nothing is ever deleted - it is moved off the glass.
+   -------------------------------------------------------------------- */
+.notes{ display:none; }
+
+#notes-panel{
+  position:fixed; left:0; right:0; bottom:0; z-index:20;
+  max-height:42vh; overflow-y:auto;
+  background:var(--ink); color:var(--paper);
+  border-top:2px solid var(--signal);
+  padding:18px 24px 20px;
+  font-family:var(--body); font-weight:400;
+  font-size:15px; line-height:1.55;
+  display:none;
+}
+body.show-notes #notes-panel{ display:block; }
+#notes-panel h5{
+  font-family:var(--mono); font-weight:500; font-size:11px;
+  letter-spacing:.12em; text-transform:uppercase;
+  color:#8A949E; margin-bottom:8px;
+}
+#notes-panel p + p{ margin-top:8px; }
+#notes-panel:empty::after{ content:"No notes on this slide."; color:#8A949E; }
+
+/* ---------- print: one slide per landscape page, notes beneath ------- */
+@page{ size:13.333in 7.5in; margin:0; }
+@media print{
+  html,body{ background:#fff; overflow:visible; height:auto; }
+  .stage{ position:static; display:block; }
+  .chrome,.hint,#notes-panel{ display:none !important; }
+  .slide{
+    display:block !important;
+    position:relative;
+    transform:none;
+    zoom:.5;                      /* zoom affects layout, so the box grows with the notes */
+    width:1920px; height:auto; min-height:1080px;
+    overflow:visible; margin:0;
+    page-break-after:always; break-after:page;
+  }
+  /* furniture stays pinned to the 1080 line even though the box now grows */
+  .slide .folio, .slide .wordmark{ top:1012px; bottom:auto; }
+  /* the appendix: flows under the slide, two columns so it fits the page */
+  .slide .notes{
+    display:block; position:static;
+    padding:1096px 120px 16px;    /* padding, not margin - margin would collapse */
+    width:auto;
+    column-count:2; column-gap:48px;
+    font-family:var(--body); font-weight:400;
+    font-size:23px; line-height:27px; color:#3F4A55;
+  }
+  .slide .notes h5{
+    font-family:var(--mono); font-size:22px; letter-spacing:.12em;
+    text-transform:uppercase; color:#8A949E; margin-bottom:8px;
+    column-span:all;
+  }
+  .slide .notes p + p{ margin-top:8px; }
+  /* if an appendix is longer than the page it continues on the next one
+     rather than being clipped; keep each note whole where it can be */
+  .slide .notes p{ break-inside:avoid; orphans:3; widows:3; }
+  .slide--dark .notes{ color:#3F4A55; }
+  /* Signal Deep for anything that would print too light; keeps the single accent */
+  .slide .sig{ color:var(--signal-deep); }
+  .slide--dark .sig{ color:var(--signal); }
+}
+
+
+/* ---------- line-breaking policy ------------------------------------
+   Display tiers get text-wrap:balance, which evens the line lengths
+   instead of filling greedily, so no display line drops alone.
+   Reading tiers get text-wrap:pretty, which specifically prevents a
+   short last line. Neither changes the type scale or the grid.
+   -------------------------------------------------------------------- */
+.t-mega,.t-title,.t-section,.t-subtitle,
+.flow .step h3,.flow-v .step h3,
+h1,h2{ text-wrap:balance; }
+
+.t-body,.t-caption,.t-label,
+.flow .step p,.flow-v .step p,
+.idx li,.idx h4,.figrow .k,.figrow .v,.plate-cap,
+p,li{ text-wrap:pretty; }
+
+/* ---------- photographs ----------------------------------------------
+   Evidence only. Full-bleed in the evidence column, square corners, no
+   shadow, desaturated to 85% so they sit inside the monochrome palette.
+   Never a background for text: no slide puts a word on top of a photo.
+   -------------------------------------------------------------------- */
+.photo{
+  position:absolute;
+  left:972px;                 /* column 7 start: 120 + 6 × 142 */
+  right:0; top:152px; bottom:var(--margin-bot);
+  background-size:cover; background-position:center 30%;
+  background-repeat:no-repeat;
+  filter:saturate(.85) contrast(1.04);
+}
+.photo--wide{ left:688px; }   /* column 5 start, for a quieter claim column */
+
+/* Three-up portrait band. Declared variant of archetype D: the subject is a
+   set, so the set is the evidence. Inside the live area, one gutter apart. */
+.photo-row{
+  position:absolute;
+  left:var(--margin-x); right:var(--margin-x);
+  bottom:var(--margin-bot); height:504px;      /* 21 × 24 */
+  display:grid; grid-template-columns:repeat(3,1fr); column-gap:var(--gutter);
+}
+.photo-row > div{
+  background-size:cover; background-position:center 25%;
+  filter:saturate(.85) contrast(1.04);
+}
+
+/* chart helper: a plotted label that must sit beside its mark */
+.chart-note{ font-family:var(--mono); font-size:24px; letter-spacing:.12em;
+             text-transform:uppercase; color:var(--slate); }
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+
+<!-- ===== ACT I — THE CLAIM ========================================== -->
+
+<!-- 01 — COVER (A, dark). Signal: the second sentence. -->
+<section class="slide slide--dark" data-kind="cover">
+  <div class="eyebrow t-label">Gotong</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-9" style="align-self:center;">
+      <h1 class="t-title">AIC knows who she is. <span class="sig">Nobody knows how she is today.</span></h1>
+      <p class="t-subtitle" style="margin-top:72px;">Working prototype · NYP × Alibaba Hackathon · December 2026</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>Cover</h5>
+    <p>We find the seniors who are sliding, we ask them first, and then we speak for them until someone turns up.</p>
+    <p>Working name, from <em>gotong-royong</em> — communal mutual aid. We are seeking one pilot, not capital.</p>
+    <p>The thesis is temporal, not demographic. AIC holds the register, the assessments and the care plans. What is not described in anything published is any continuous reading of how a senior is doing between those events.</p>
+  </aside>
+</section>
+
+<!-- 02 — THE WEDGE (B statement). Signal: three words. -->
+<section class="slide">
+  <div class="eyebrow t-label">What a volunteer found</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-9" style="align-self:center;">
+      <p class="t-title">A volunteer opened a flat. Cardboard on the floor had <span class="sig">melted into it.</span></p>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>The wedge</h5>
+    <p>A home-cleaning event. The stain under the cardboard had gone through it. No running water, no electricity. Other flats on the same round had faeces on the floor.</p>
+    <p>The seniors who had occasional help were fine. The ones living alone were not. Conditions like that take months to form, and there is never a single morning when it is obviously time to act.</p>
+    <p>One first-hand account, not a study.</p>
+  </aside>
+  <div class="folio t-label">02 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 03 — THE SIZE OF THE GAP (C). Signal: the mega numeral. -->
+<section class="slide">
+  <div class="eyebrow t-label">The gap</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-7 body-top">
+      <div class="t-mega sig">223</div>
+      <p class="t-subtitle" style="margin-top:24px;">Active Ageing Centres. Each one sees her a few times a quarter.</p>
+    </div>
+    <div class="evidence-5 body-top stack">
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">119 → 223</span><span class="k">Centres, 2023 to 2025</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">16–17</span><span class="k">One operator's centres</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">Not public</span><span class="k">Per-operator totals</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">Unverified</span><span class="k">Visit cadence</span></div>
+      <div class="hr-mist"></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>The gap</h5>
+    <p>223 Active Ageing Centres as at April 2025, up from 119 in 2023 under Age Well SG. Source: Annals of the Academy of Medicine Singapore, AAC 2.0 paper. The figure is roughly 18 months old.</p>
+    <p>The 16–17 figure is Fei Yue. Per-operator centre totals are not published for any operator.</p>
+    <p>Visit cadence is unverified and it is the load-bearing assumption of the whole product. No AAC visit frequency or caseload ratio is published anywhere public. It needs a conversation with a real centre.</p>
+  </aside>
+  <div class="folio t-label">03 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 04 — THE PROTOTYPE (D, placeholder). Signal: none visible; deep in plate. -->
+<section class="slide">
+  <div class="eyebrow t-label">What exists today</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-5 body-top">
+      <h2 class="t-title">It works. <span class="sig">No users yet.</span></h2>
+      <div class="stack" style="margin-top:48px;">
+        <div class="hr-mist"></div>
+        <div class="figrow"><span class="v">Two units</span><span class="k">Front door, toilet door</span></div>
+        <div class="hr-mist"></div>
+        <div class="figrow"><span class="v">3–5 years</span><span class="k">On one coin cell</span></div>
+        <div class="hr-mist"></div>
+        <div class="figrow"><span class="v">No pilot</span><span class="k">Nothing measured in a flat</span></div>
+        <div class="hr-mist"></div>
+      </div>
+    </div>
+  </div>
+  <div class="plate">
+    <div class="plate-cap">Photograph: the prototype</div>
+  </div>
+  <aside class="notes">
+    <h5>The prototype</h5>
+    <p>Front door unit: a magnetic contact (DRV5032 Hall sensor and a magnet) and an AHT20 temperature and humidity chip on one board, sharing one radio and one coin cell. An ambient light sensor was in an earlier design and has been dropped, and the claim that a dark flat at night indicates a power cut went with it — it was not true of the costed design.</p>
+    <p>Second unit: a magnetic contact on the toilet door. Neither unit alone can tell "she is out" from "she is in and not moving": front door shut plus no toilet events is the serious case, and it needs both.</p>
+    <p>Nothing for her to install, charge, wear or learn. The units are fitted in one twenty-minute visit, once, by whoever enrols her. That is the honest version of "she installs nothing" &#8212; somebody does install something, once, and it is never her.</p>
+    <p>Battery figures are datasheet-derived for the parts selected, not field-measured. No pilot has been run.</p>
+    <p>Photograph to shoot: the two-board prototype on a flat's front door frame, magnet and enclosure visible at actual size, square to the door. Annotation to read: one coin cell, three to five years, records nothing you can listen to.</p>
+  </aside>
+  <div class="folio t-label">04 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- ===== DIVIDER 01 ================================================= -->
+<section class="slide slide--dark" data-kind="divider">
+  <div class="grid">
+    <div class="span-8" style="align-self:center;">
+      <div class="t-section sig">01</div>
+      <h2 class="t-title" style="margin-top:24px;">Who this is for</h2>
+    </div>
+  </div>
+</section>
+
+<!-- 05 — WHO THIS IS FOR (D, three-up). Signal: title phrase. -->
+<section class="slide">
+  <div class="eyebrow t-label">The person, not the case</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-9 body-top">
+      <h2 class="t-title">She will <span class="sig">not be managed.</span></h2>
+      <p class="t-body" style="margin-top:24px;">She is not frail. That is the design problem.</p>
+    </div>
+  </div>
+  <div class="photo-row">
+    <div style="background-image:url('photos/09-woman-sunglasses-pout.jpg')"></div>
+    <div style="background-image:url('photos/10-woman-bold-retro-outfit.jpg')"></div>
+    <div style="background-image:url('photos/11-man-playful-pose-suit.jpg')"></div>
+  </div>
+  <aside class="notes">
+    <h5>Who this is for</h5>
+    <p>A person with this much will does not fill in a form, does not apply, and does not want to be anybody's case. Almost every service in the sector is application-based, and the people in the worst condition are the least able to apply.</p>
+    <p>This is why the product asks for one word and nothing else, and why it is built for the coordinator rather than for her.</p>
+  </aside>
+  <div class="folio t-label">05 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 06 — WHY NOW (B statement). Signal: the date. -->
+<section class="slide">
+  <div class="eyebrow t-label">Why now</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-9" style="align-self:center;">
+      <p class="t-title">On <span class="sig">3 February 2026</span> it became lawful to share health information for community care and outreach.</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>Why now</h5>
+    <p>Health Information Act 2026, enacted 3 February 2026. Sources: Singapore Statutes Online; MOH healthinfo.gov.sg. It creates a framework for sharing identifiable health information for healthcare and community health services, explicitly permitting prescribed non-NEHR information to be shared to facilitate community-based care and outreach.</p>
+    <p>AIC already shares data with community care providers so they can engage vulnerable seniors, so the flow this needs is sanctioned in principle.</p>
+    <p>Second enabler: multilingual speech models became practical over the same period. A voice note in Mandarin, Malay or Tamil can be understood, structured and scored without a human transcriber, which is what makes intake possible for a population that will not fill in a form.</p>
+  </aside>
+  <div class="folio t-label">06 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- ===== DIVIDER 02 — THE STORY ===================================== -->
+<section class="slide slide--dark" data-kind="divider">
+  <div class="grid">
+    <div class="span-8" style="align-self:center;">
+      <div class="t-section sig">02</div>
+      <h2 class="t-title" style="margin-top:24px;">Nine months of Mdm&nbsp;Tan</h2>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>Before the story</h5>
+    <p>Mdm Tan is a composite, built from the volunteer's account and the mechanism described. She is not a case we have observed and not a user. Nothing in the next six slides is a result.</p>
+  </aside>
+</section>
+
+<!-- 07 — NOTHING CHANGES (D image 01). Signal: title word. -->
+<section class="slide">
+  <div class="eyebrow t-label">Month one to month nine</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-5 body-top">
+      <h2 class="t-title">No day looked <span class="sig">different</span> from the one before.</h2>
+      <p class="t-body" style="margin-top:48px;">Mdm Tan lives alone. The decline takes months.</p>
+    </div>
+  </div>
+  <div class="photo" style="background-image:url('photos/01-woman-alone-lamplight.jpg')"></div>
+  <aside class="notes">
+    <h5>Month one to month nine</h5>
+    <p>There is never a morning when it is obviously time to act. This is why a threshold alarm cannot work here: nothing crosses a line on any single day. The change is only visible as a trend, and a trend needs something watching across the weeks.</p>
+    <p>It is also why a quarterly assessment cannot catch it. An assessment is a photograph. This is a film.</p>
+  </aside>
+  <div class="folio t-label">07 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 08 — THREE PEOPLE NOTICED (E flow). Signal: step 03. -->
+<section class="slide">
+  <div class="eyebrow t-label">The signals already exist</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-12 body-top">
+      <h2 class="t-title">Three people noticed. None of them told each other.</h2>
+      <div class="flow" style="margin-top:48px;--h3h:192px;">
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">01</span>
+          <h3>She stops coming</h3>
+          <p>Her attendance drops. The centre records it.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">02</span>
+          <h3>The meal sits</h3>
+          <p>Yesterday's meal is still at the door.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n sig">03</span>
+          <h3>A note is filed</h3>
+          <p>A befriender writes it up. Nobody opens the file.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>The signals already exist</h5>
+    <p>Each fragment sat with someone who had no channel and no obligation to pass it on. This is a coordination failure at the level of observation, not of referral. Referral is solved.</p>
+    <p>None of the three is new data. All of it is already recorded by somebody. The system's only job here is to read the three together, across time, and notice that they point the same way.</p>
+  </aside>
+  <div class="folio t-label">08 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 09 — WE ASK HER FIRST (D image 03). Signal: title word. -->
+<section class="slide">
+  <div class="eyebrow t-label">Tier one</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-5 body-top">
+      <h2 class="t-title">We ask <span class="sig">her</span> first. She says she's fine.</h2>
+      <p class="t-body" style="margin-top:48px;">WhatsApp, in her language. Her whole burden is one word.</p>
+      <p class="t-body" style="margin-top:24px;">Nothing for her to install, charge, wear or learn.</p>
+    </div>
+  </div>
+  <div class="photo" style="background-image:url('photos/03-woman-phone-kitchen-table.jpg')"></div>
+  <aside class="notes">
+    <h5>Tier one</h5>
+    <p>She may say no, and the refusal is recorded. One yes unlocks one thing — never blanket consent. We match and check real availability before asking, so we never put a question to her that we cannot honour.</p>
+    <p>The reply classifier has five outcomes, not two: she asks for help, she says she is fine, the reply does not parse, no reply, or she discloses something serious. The last goes straight to a named human, skipping every tier and timer. A reply that does not parse is a signal in itself, not an error.</p>
+    <p><strong>A reply is proof of life. No reply is proof of nothing.</strong> Getting that backwards is the most tempting mistake available here. Someone overseas is the person <em>most</em> likely not to reply — no roaming data, different time zone, phone off — so the exact case the check exists to rule out produces precisely the silence a naive design would read as an emergency.</p>
+    <p><strong>So the check clears cases. It never confirms them.</strong> Any reply at all closes the case, cheaply and instantly, and resolves most travel and nap cases outright. If she says she is away, the case closes <em>and</em> the absence is registered so the baseline is not polluted. No reply leaves the case open and unresolved, and it goes to a staff phone call, never to an alarm. No answer to the call either, and somebody goes — three failed attempts is enough and a visit is proportionate.</p>
+    <p><strong>Who goes matters.</strong> A staff doorstep visit, never the neighbour responder: an elderly neighbour at the door of a possible collapse makes two casualties instead of one. <strong>The system never calls 995 itself</strong> — that decision stays with a named human.</p>
+    <p>Silence becomes evidence only when it stacks. One silence is nothing. A signal, plus no reply, plus no answer to a call, is three independent failures and earns a visit. Silence from her never escalates alone, and a flat battery and a crisis look identical.</p>
+    <p>Two things help the travelling case more than any message does: an "I'm away" control in the family app, and asking at enrolment whether she travels. A woman who visits her son in Johor every month has a different normal, and the system should be told before it starts guessing.</p>
+  </aside>
+  <div class="folio t-label">09 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 10 — THE REFUSAL (B statement). Signal: the need inside it. -->
+<section class="slide">
+  <div class="eyebrow t-label">What she actually said</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-9" style="align-self:center;">
+      <p class="t-title">“I've just been lazy. <span class="sig">My knee hurts.</span> I won't take the stairs.”</p>
+      <p class="t-subtitle" style="margin-top:72px;">The refusal contains the need.</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>What she actually said</h5>
+    <p>People decline help in general and explain their specific problem in the same breath. A system that hears only the no throws away the actionable half.</p>
+    <p>That turns a welfare visit into a physiotherapy referral — and possibly a lift-access case for the whole block.</p>
+  </aside>
+  <div class="folio t-label">10 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 11 — THE ESCALATION GATE (E flow). Signal: step 03. -->
+<section class="slide">
+  <div class="eyebrow t-label">Climbing past a no</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-12 body-top">
+      <h2 class="t-title">It takes three keys. It needs all three.</h2>
+      <div class="flow" style="margin-top:48px;--h3h:192px;">
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">01</span>
+          <h3>It keeps worsening</h3>
+          <p>Deterioration continues for a set number of days.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">02</span>
+          <h3>A second source</h3>
+          <p>A different signal type, independent of the first.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n sig">03</span>
+          <h3>A human signs off</h3>
+          <p>A coordinator approves it by name.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>Climbing past a no</h5>
+    <p>Two readings of one source do not count as two signals. The system never climbs a tier on its own.</p>
+    <p>She was told all three thresholds at enrolment, in those words. After a no, the bar for contact goes up, not down: the channel closes genuinely, with no softer reminder in three weeks. The case stays with the coordinator at a lower tier, fed only by third-party signals that were never hers to consent to.</p>
+    <p>A no puts her exactly back where she was before we existed. The centre still knows what the centre knew. We add nothing and take nothing away.</p>
+  </aside>
+  <div class="folio t-label">11 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 12 — SOMEONE TURNED UP (D image 16). Signal: title phrase. -->
+<section class="slide">
+  <div class="eyebrow t-label">The part everyone skips</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-5 body-top">
+      <h2 class="t-title">The organisation went quiet. <span class="sig">We chased it.</span></h2>
+      <p class="t-body" style="margin-top:48px;">Someone turned up. She is back at the Tuesday group.</p>
+    </div>
+  </div>
+  <div class="photo" style="background-image:url('photos/16-woman-smiling-front-door.jpg')"></div>
+  <aside class="notes">
+    <h5>The part everyone skips</h5>
+    <p>One word from her. We match an organisation that serves her block and can do the job, then arrange it. Recipients need no account at all — a referral is acknowledged through a magic link.</p>
+    <p>The case is only closed when a visit is confirmed. Chasing a non-reply is unglamorous and it is the step that decides whether any of the rest mattered.</p>
+  </aside>
+  <div class="folio t-label">12 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- ===== DIVIDER 03 — WHAT WE BUILT ================================= -->
+<section class="slide slide--dark" data-kind="divider">
+  <div class="grid">
+    <div class="span-8" style="align-self:center;">
+      <div class="t-section sig">03</div>
+      <h2 class="t-title" style="margin-top:24px;">What we built</h2>
+    </div>
+  </div>
+</section>
+
+<!-- 13 — NOTICE / ASK / FINISH (E flow). Signal: step 03. -->
+<section class="slide">
+  <div class="eyebrow t-label">How it works</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-12 body-top">
+      <h2 class="t-title">We don't stop at notify. We stop when someone has knocked.</h2>
+      <div class="flow" style="margin-top:72px;">
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">01</span>
+          <h3>Notice</h3>
+          <p>Attendance, call logs, visit notes, two sensors — read together, across time.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">02</span>
+          <h3>Ask</h3>
+          <p>WhatsApp, in her language. Her burden is one word.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n sig">03</span>
+          <h3>Finish</h3>
+          <p>Chase the organisations that go quiet. Confirm somebody turned up.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>How it works</h5>
+    <p>Between Notice and Ask the system ranks and matches: who needs someone today against who needs someone this month, and which organisations serve her block and can do the job.</p>
+    <p>Every case carries its ranked list of contributing signals, so a coordinator can read the reasoning and check it — six days no front door openings, befriender note last week, no toilet events since Tuesday.</p>
+    <p>Urgency and confidence are scored separately, never as one number. A confident "probably nothing" and a shaky "might be dying" are different situations. High urgency with low confidence buys verification, not dispatch — sending an emergency team on a weak signal burns the trust you need for the next ten cases.</p>
+  </aside>
+  <div class="folio t-label">13 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 14 — SIGNAL VALUE (D, scatter). Signal: the attendance mark. -->
+<section class="slide">
+  <div class="eyebrow t-label">What is worth building on</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-5 body-top">
+      <h2 class="t-title">The best signals are boring.</h2>
+      <p class="t-body" style="margin-top:48px;">Reliability, multiplied by the chance it is ever generated.</p>
+      <p class="t-label" style="margin-top:48px;">Our assessment, not measurement</p>
+    </div>
+    <div class="evidence-7 body-top">
+      <svg viewBox="0 0 1000 700" width="100%" role="img" aria-label="Signal value: trust against likelihood of ever being generated">
+        <g shape-rendering="crispEdges">
+          <line x1="110" y1="600" x2="970" y2="600" stroke="#0E0F10" stroke-width="1.5"/>
+          <line x1="110" y1="30"  x2="110" y2="600" stroke="#0E0F10" stroke-width="1.5"/>
+        </g>
+        <g font-family="IBM Plex Mono, monospace" font-size="24" letter-spacing="2.4" fill="#3F4A55">
+          <text x="110" y="648">NEVER GENERATED</text>
+          <text x="970" y="648" text-anchor="end">ALWAYS GENERATED</text>
+          <text transform="translate(76,600) rotate(-90)">LOW TRUST</text>
+          <text transform="translate(76,30) rotate(-90)" text-anchor="end">HIGH TRUST</text>
+        </g>
+        <g font-family="Inter Tight, sans-serif" font-size="28" fill="#3F4A55">
+          <circle cx="300" cy="100" r="7" fill="#DDE2E7" stroke="#3F4A55" stroke-width="1.5"/>
+          <text x="326" y="110">Says one thing, does another</text>
+          <circle cx="860" cy="190" r="11" fill="#FF4A1C"/>
+          <text x="834" y="200" text-anchor="end" fill="#0E0F10" font-weight="600">Attendance drops</text>
+          <circle cx="430" cy="250" r="7" fill="#DDE2E7" stroke="#3F4A55" stroke-width="1.5"/>
+          <text x="456" y="260">Befriender note</text>
+          <circle cx="150" cy="330" r="7" fill="#DDE2E7" stroke="#3F4A55" stroke-width="1.5"/>
+          <text x="176" y="340">Neighbour report</text>
+          <circle cx="730" cy="400" r="7" fill="#DDE2E7" stroke="#3F4A55" stroke-width="1.5"/>
+          <text x="704" y="410" text-anchor="end">Meal untouched at the door</text>
+          <circle cx="640" cy="540" r="7" fill="#DDE2E7" stroke="#3F4A55" stroke-width="1.5"/>
+          <text x="614" y="550" text-anchor="end">Her own &#8220;I&#8217;m fine&#8221;</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>What is worth building on</h5>
+    <p>Signal value is reliability multiplied by the likelihood of the signal ever being generated. A perfect signal nobody produces is worth nothing. Positions on this chart are our assessment, not a measurement, and the pilot is how we find out whether they hold.</p>
+    <p>Attendance at the centre is the best signal available: already recorded, free, non-verbal and early. The meal round is the most underused — somebody is at her door most days already.</p>
+    <p>Neighbour report scores near zero on likelihood. Nobody installs an app to report a neighbour, which is why the most obvious signal is the least useful one.</p>
+    <p>Two rules fall out. A reassuring self-report can never close a case — "I called and she said she's fine" is the lowest-trust input in the system and the one that closes tickets today. And you need at least one non-verbal channel, because she can say anything but she cannot make herself appear at the Tuesday group.</p>
+  </aside>
+  <div class="folio t-label">14 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 15 — CONTACT BUDGET (D, timeline). Signal: the stop mark. -->
+<section class="slide">
+  <div class="eyebrow t-label">The contact budget</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-5 body-top">
+      <h2 class="t-title">A boundary must reduce contact.</h2>
+      <p class="t-body" style="margin-top:48px;">Every refusal doubles the gap. After three unanswered, we stop.</p>
+      <p class="t-label" style="margin-top:48px;">As designed, not measured</p>
+    </div>
+    <div class="evidence-7 body-top">
+      <svg viewBox="0 0 1000 420" width="100%" role="img" aria-label="Permitted contact points across ten days, with the interval doubling after each refusal">
+        <g shape-rendering="crispEdges">
+          <line x1="40" y1="250" x2="960" y2="250" stroke="#0E0F10" stroke-width="1.5"/>
+          <line x1="60"  y1="190" x2="60"  y2="250" stroke="#0E0F10" stroke-width="1.5"/>
+          <line x1="244" y1="190" x2="244" y2="250" stroke="#0E0F10" stroke-width="1.5"/>
+          <line x1="612" y1="190" x2="612" y2="250" stroke="#0E0F10" stroke-width="1.5"/>
+          <line x1="920" y1="178" x2="920" y2="250" stroke="#FF4A1C" stroke-width="4"/>
+          <rect x="60"  y="286" width="184" height="10" fill="#DDE2E7"/>
+          <rect x="244" y="286" width="368" height="10" fill="#DDE2E7"/>
+        </g>
+        <g font-family="Inter Tight, sans-serif" font-size="28" font-weight="600" fill="#0E0F10" font-variant-numeric="tabular-nums">
+          <text x="60"  y="166" text-anchor="middle">Ask</text>
+          <text x="244" y="166" text-anchor="middle">Ask</text>
+          <text x="612" y="166" text-anchor="middle">Ask</text>
+          <text x="920" y="154" text-anchor="end">Stop</text>
+        </g>
+        <g font-family="IBM Plex Mono, monospace" font-size="24" letter-spacing="2.4" fill="#3F4A55">
+          <text x="152" y="344" text-anchor="middle">48 HOURS</text>
+          <text x="428" y="344" text-anchor="middle">96 HOURS</text>
+          <text x="40"  y="404">DAY 0</text>
+          <text x="960" y="404" text-anchor="end">DAY 10</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>The contact budget</h5>
+    <p>Design parameters, not measurements: a 48-hour minimum gap, at most three contacts per ten days, the interval doubling after each refusal, and no further asking after three unanswered.</p>
+    <p>Setting a boundary must reduce contact, not provoke more of it. A system that nags after a no is worse than no system, because it teaches her to ignore the channel.</p>
+    <p>Silence never escalates on its own — a flat battery and a crisis look identical, and treating them the same way is how a monitoring product loses a family's trust.</p>
+  </aside>
+  <div class="folio t-label">15 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 16 — THE SENSORS (E flow). Signal: the price in the why-line. -->
+<section class="slide">
+  <div class="eyebrow t-label">The sensors</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-12 body-top">
+      <h2 class="t-title">Most of what matters happens at two doors.</h2>
+      <div class="flow" style="margin-top:48px;">
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">01</span>
+          <h3>Front door</h3>
+          <p>Contact, temperature, humidity. Did she go out. Is the flat dangerously hot or damp.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">02</span>
+          <h3>Toilet door</h3>
+          <p>Contact. Used several times a day, unlike a fridge.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">03</span>
+          <h3>Living area</h3>
+          <p>Optional, mains. Presence, not falls.</p>
+        </div>
+      </div>
+      <p class="t-body" style="margin-top:48px;">At 32°C, <span class="sig">S$0.56</span> reads the same as S$1.98.</p>
+      <p class="t-label" style="margin-top:24px;">AHT20 vs SHT40 · lcsc.com · imda.gov.sg</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>The sensors</h5>
+    <p><strong>Node A, front door.</strong> A magnetic contact — DRV5032 Hall sensor and a magnet — tells you whether she went out today. An AHT20 chip alongside it tells you whether the flat is dangerously hot or persistently damp.</p>
+    <p><strong>Node B, toilet door.</strong> A magnetic contact, and that is all. It replaced the fridge because people use the toilet several times a day with far more regularity than they open a fridge, so it is a stronger daily-living signal and an absence of events is a cleaner one.</p>
+    <p><strong>Node C, living area. Optional and mains-powered.</strong> An mmWave presence module, HLK-LD2410C class. It tells you somebody is in the room and has stopped moving. <strong>It is not fall detection and must never be called that.</strong> Cheap radar gives presence and movement; real fall detection needs a dedicated module, Seeed MR60FDA2 class at S$25–35, and is less reliable in practice than the marketing implies. What Node C closes is a real blind spot: a motion sensor seeing no motion cannot tell sleeping from unconscious. Offered only where a concern is already established.</p>
+    <p><strong>Why the cheap temperature chip.</strong> AHT20 is ±2%RH and ±0.3°C at S$0.56. Genuine Sensirion SHT40 is ±1.8%RH and ±0.2°C at S$1.98 — 3.5 times the price. You are detecting a flat above roughly 32–35°C or above 70–80% humidity, and at those thresholds a 0.1°C difference is irrelevant. What actually shifts the reading by one to three degrees is self-heating inside the box and where it is mounted on the wall, which swamps the sensor spec entirely. Honest reservation: Aosong publishes less long-term drift data than Sensirion.</p>
+    <p><strong>Why a Hall sensor rather than a reed switch.</strong> At citable prices the Hall wins by about three times — S$0.26 against S$0.73 for the cheapest reed on element14. A bare glass reed from the Chinese supply chain is genuinely cheaper, but no public volume price page exists for one, so the Hall is the defensible figure. The Hall draws about 0.5–1 µA continuously where a reed draws zero, and the energy budget shows that does not matter.</p>
+    <p><strong>What is deliberately excluded.</strong> No camera and no microphone — dignity, and physics: both draw power continuously. No wearable: it requires her to wear and charge it, and non-wear is ambiguous. No VOC, gas or particulate sensors: gas sensors need a heated element and particulate sensors need a fan, both milliamps continuously and mains-only. That is why "air quality on battery" does not work. The ambient light sensor was dropped from the costed design, and the claim that a dark flat at night indicates a power cut went with it.</p>
+    <p><strong>The design rule that governs battery life.</strong> A sensor either draws nothing until something happens — a contact closes and wakes the chip — or can be read at intervals and slept. Those last years. Anything that must sense continuously lasts months.</p>
+    <p>Sources: lcsc.com product pages for every part, read 26 December 2026 · imda.gov.sg for the 433 MHz band. Full URLs and the costing are on the next two slides.</p>
+  </aside>
+  <div class="folio t-label">16 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+
+<!-- 16 — THE DEVICE (C). Signal: the mega numeral. -->
+<section class="slide">
+  <div class="eyebrow t-label">The device</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-7 body-top">
+      <div class="t-mega sig">3–5</div>
+      <p class="t-subtitle" style="margin-top:24px;">Years on one coin cell. One twenty-minute visit, once.</p>
+    </div>
+    <div class="evidence-5 body-top stack">
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">None</span><span class="k">Camera, microphone, vitals</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">The operator</span><span class="k">Pays, per senior per month</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">The state</span><span class="k">Collects the savings</span></div>
+      <div class="hr-mist"></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>The device</h5>
+    <p><strong>Quiescent current dominates; transmission is a rounding error.</strong> Sleeping costs about 25–30 mAh a year — Hall sensor ~11, MCU deep sleep ~9–17, temp/humidity ~2. One transmission costs about 0.001 mAh. So cadence is nearly free: twice a day is ~27 mAh a year and roughly eight years nominal on a 220 mAh CR2032; <strong>hourly is ~35 mAh and about six</strong>. Hourly is the cadence to design for — twenty-four times the freshness for a quarter of the headroom. Derated on paper that is four to six years. Datasheet-derived, not field-measured. The engineering condition: the radio pulls 17 mA while transmitting and a coin cell&#39;s internal resistance causes voltage droop, so the design needs a reservoir capacitor and must be bench-tested against an <em>aged</em> cell, not a fresh one. None of that has been built or measured yet.</p>
+    <p><strong>The calculation gives four to six years. We claim three to five until somebody measures it.</strong> That gap is deliberate: nothing has been built or measured, and the higher figure assumes the voltage-droop problem is already solved. A number you can raise after testing is worth more than one you have to walk back.</p>
+    <p>2×AA removes all doubt, but the holder alone is S$1–2 and the cells several dollars more — 2×AA breaks the S$10 budget on its own. Software pricing is not set and no figure is proposed.</p>
+    <p>The link is a proprietary sub-GHz radio at 433 MHz to one mains gateway per block, which is cheapest per device at scale. NB-IoT where no gateway can be sited. Never WiFi — it depends on a router she may not have, and the transmit current kills the battery. Not LoRaWAN, if asked: Singapore&#39;s LoRaWAN band is 917–925 MHz, and this bill of materials uses a VG4455 transmitter at 433 MHz.</p>
+    <p><strong>Liveness is free.</strong> A node counts events locally and sends a small summary packet about once an hour whatever happens. That fixed schedule is the heartbeat: a node reporting &quot;nothing happened&quot; is alive and seeing real stillness, while a node that stops reporting is broken. The packet also carries the loaded battery voltage and the current door state, which is what catches a magnet that has fallen off — all free once the radio is already open.</p>
+    <p><strong>The band is authorised.</strong> 433.05–434.79 MHz is an authorised short-range device band in Singapore under IMDA TS SRD, Issue 1 Rev 3, September 2023, Table 1 sub-band 26a, at a maximum of 10 mW e.r.p. with a duty cycle of 10% or less. Operation is licence-exempt: the band is listed at 10 mW ERP under item 13 of the First Schedule to the Telecommunications (Exemption from sections 53, 54(1)(b) and 55) Notification, Cap 323 N 1, as amended by S 588/2023.</p>
+    <p>Our duty cycle is approximately 0.003%, around 3,000 times inside IMDA&#39;s ceiling. The band is shared and unprotected — Singapore also allocates 430–440 MHz to the Amateur Service on a secondary basis — so the design assumes interference rather than a clean channel. The costed radio is a transmitter, not a transceiver, so a node cannot be acknowledged: each message is instead sent more than once with random spacing between repeats, which is the standard approach for transmit-only devices. That is a design choice, not a caveat.</p>
+    <p><strong>No licence to operate; free, same-day registration to sell.</strong> Manufacturing, importing or selling the device needs a Telecommunication Dealer&#39;s Licence plus registration under IMDA&#39;s Enhanced Simplified Equipment Registration: no fee, no pre-registration evaluation, a number issued on acceptance of the online declaration, valid five years (IMDA GUIDE EQR, Issue 1 Rev 13, March 2026, §2.2.1.4 and §2.4.1). Never say IMDA-approved or IMDA-certified — ESER is self-declaration and IMDA evaluates nothing. Say designed to IMDA TS SRD.</p>
+    <p><strong>Open question for the pilot.</strong> No prototype or trial exemption is published. The nearest provision covers personal use not for sale or hire, which deploying into third parties&#39; flats may not satisfy. This needs a written answer from IMDA before any unit goes into a flat.</p>
+    <p>Fallback band if link margin requires it: 917–925 MHz, Singapore&#39;s main sub-GHz SRD and LPWAN band, widened from 920–925 MHz on 1 September 2023, permitted up to 500 mW e.r.p.</p>
+    <p>Sources: IMDA TS SRD (imda.gov.sg) · sso.agc.gov.sg/SL/TA1999-N1 · IMDA GUIDE EQR.</p>
+    <p>No camera, no microphone, no vitals. Each would add cost, power, install time and a privacy objection, and the absence is the dignity answer: you can tell her exactly what it records in one sentence.</p>
+    <p>The incentives are misaligned. The operator pays, the senior benefits, and the savings land on the healthcare system and the state. So the pitch differs: sell staff efficiency to an operator, because it shows up in their budget; sell outcomes to AIC or MOH.</p>
+  </aside>
+  <div class="folio t-label">17 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+
+<!-- 17 — WHAT IT COSTS (C, number). Signal: the mega numeral. -->
+<section class="slide">
+  <div class="eyebrow t-label">What it costs</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-7 body-top">
+      <div class="t-mega t-mega--sm sig">S$7.11</div>
+      <p class="t-subtitle" style="margin-top:24px;">Per household at 1,000 units. 29% under our S$10 target.</p>
+      <p class="t-body" style="margin-top:48px;">The box costs more than the brains.</p>
+      <p class="t-label" style="margin-top:48px;">Live seller pages, 26 December 2026</p>
+    </div>
+    <div class="evidence-5 body-top stack">
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">S$2.21</span><span class="k">Electronics, PCB, machine assembly</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">S$4.10</span><span class="k">Two enclosures — 58% of the unit</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">Assumed</span><span class="k">Cells and magnets</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">+S$8–12</span><span class="k">Optional mmWave — presence, not falls</span></div>
+      <div class="hr-mist"></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>What it costs</h5>
+    <p>Three sensors across two units: front door open/close plus temperature and humidity, and toilet door open/close. S$7.11 per household at 1,000 units. USD converted at 1 USD = 1.29887 SGD.</p>
+    <p>The split is the interesting part. Electronics, bare PCB and JLCPCB machine placement come to S$2.21. The two plastic enclosures come to S$4.10 — 58% of the unit cost. Cheaper boxes, or one box instead of two, is where the next dollar is.</p>
+    <p><strong>What the figure excludes.</strong> Assembly labour, test, firmware programming, packaging and installation labour are all out; only JLCPCB's published machine-placement rate is in. Shipping is out — US$44 on the 1,000-PCB order alone. So is 9% Singapore GST on import.</p>
+    <p><strong>The biggest hole.</strong> CR2032 cells and door magnets are not priced from any source. Four items per household on an assumed S$0.30 and S$0.10. If someone presses on one number, it should be this one.</p>
+    <p><strong>Not firm prices.</strong> Two lines come from LCSC's brokered &#8220;Other Suppliers&#8221; channel, where LCSC's own page states that price and lead time need to be re-confirmed: the DRV5032 Hall sensor, which sits in every home unit, and the CC1101, which is the receiver chip in the block gateway and is not in the home units at all. Nine to thirteen business-day leads, 1,000-piece pack quantities.</p>
+    <p><strong>Prototype pricing is a different question.</strong> Component quantities at prototype volume cost roughly double, and for a hackathon build you should not assemble from components at all: finished 433 MHz or Zigbee sensors are S$4&#8211;10 each, a temperature and humidity sensor S$8&#8211;14, a gateway S$20&#8211;40 &#8212; about S$16&#8211;34 per home from Shopee, Lazada or Sim Lim, working the afternoon it arrives. The custom bill of materials is the scale story; the prototype only has to work on stage.</p>
+    <p><strong>The budget only works through LCSC.</strong> The same functions from a Western catalogue distributor run four to seven times per line. Genuine Sensirion SHT40 is S$1.98 against AHT20's S$0.56, for accuracy this application does not need.</p>
+    <p><strong>The power ceiling, not the regulator, is the constraint.</strong> 10 mW e.r.p. at 433 MHz is a low ceiling, and many cheap ASK modules exceed it with a resonant quarter-wave whip, so the module's rating has to be checked and padded down if needed. That limit is what constrains the link through HDB concrete &#8212; and it is why the gateway sits inside the block. Spectrum authority, licence exemption and registration are in the device slide's notes.</p>
+    <p><strong>Optional tier.</strong> LD2410C mmWave presence module at S$3.57–4.35, roughly S$8–12 deployed, mains-powered. It detects that somebody has stopped moving. It is not fall detection and must never be described as fall detection. If its band proves awkward, a 60 GHz presence sensor is licence-exempt at 100 mW e.i.r.p. under TS SRD 39b; the LD2410C&#39;s own band has not been checked against TS SRD.</p>
+    <p><strong>Gateway.</strong> An ESP32-class microcontroller, not a small computer, with its backhaul over WiFi or Ethernet at the block rather than cellular — a 4G module alone breaks the budget. S$11–13 per block in parts, which is S$0.12–0.24 per home at 50–100 flats, noise against the target. The real cost is not the parts. Somebody has to provide an internet connection and mains power in an HDB common area and grant permission to site the box there, and the backhaul is a recurring monthly cost per block. None of that belongs in a per-unit figure, and all of it has to be negotiated before a single node goes in.</p>
+    <p>Sources: lcsc.com/product-detail/C49424671.html · C20539413.html · C2757850.html · cart.jlcpcb.com/quote · sg.element14.com (ABS enclosure, small box).</p>
+  </aside>
+  <div class="folio t-label">18 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 19 — THE PATH A SIGNAL TAKES (D, timeline). Signal: the gap label. -->
+<section class="slide">
+  <div class="eyebrow t-label">The path a signal takes</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-5 body-top">
+      <h2 class="t-title">One minute to store. Five hours to decide.</h2>
+      <p class="t-body" style="margin-top:48px;">The gap is deliberate. A three-week decline needs no ninety-second decision loop.</p>
+      <p class="t-label" style="margin-top:48px;">03:12 Tuesday — a front door opens</p>
+    </div>
+    <div class="evidence-7 body-top">
+      <svg viewBox="0 0 1000 700" width="100%" role="img" aria-label="Timeline: four hops inside a minute, then a five-hour gap, then two decisions">
+        <g shape-rendering="crispEdges">
+          <line x1="300" y1="40" x2="300" y2="660" stroke="#DDE2E7" stroke-width="1.5"/>
+          <line x1="284" y1="60"  x2="316" y2="60"  stroke="#0E0F10" stroke-width="1.5"/>
+          <line x1="284" y1="130" x2="316" y2="130" stroke="#0E0F10" stroke-width="1.5"/>
+          <line x1="284" y1="200" x2="316" y2="200" stroke="#0E0F10" stroke-width="1.5"/>
+          <line x1="284" y1="270" x2="316" y2="270" stroke="#0E0F10" stroke-width="1.5"/>
+          <line x1="284" y1="520" x2="316" y2="520" stroke="#0E0F10" stroke-width="1.5"/>
+          <line x1="284" y1="620" x2="316" y2="620" stroke="#0E0F10" stroke-width="1.5"/>
+          <line x1="300" y1="300" x2="300" y2="490" stroke="#FF4A1C" stroke-width="4"/>
+        </g>
+        <g font-family="IBM Plex Mono, monospace" font-size="24" letter-spacing="2.4" fill="#3F4A55" text-anchor="end">
+          <text x="260" y="70">0 MS</text>
+          <text x="260" y="140">200 MS</text>
+          <text x="260" y="210">300 MS</text>
+          <text x="260" y="280">60 S</text>
+          <text x="260" y="530">03:30</text>
+          <text x="260" y="630">08:30</text>
+        </g>
+        <g font-family="Inter Tight, sans-serif" font-size="30" fill="#0E0F10">
+          <text x="340" y="70">Magnet moves</text>
+          <text x="340" y="140">Node sends &#215;3</text>
+          <text x="340" y="210" font-weight="600">Gateway stores it</text>
+          <text x="340" y="280">Cloud writes it down</text>
+          <text x="340" y="530">Nightly scoring</text>
+          <text x="340" y="630">Coordinator sees it</text>
+        </g>
+        <text x="340" y="405" font-family="IBM Plex Mono, monospace" font-size="24" letter-spacing="2.4" fill="#3F4A55">FIVE HOURS, ON PURPOSE</text>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>The path a signal takes</h5>
+    <p>Mdm Tan's front door opens at 03:12 on a Tuesday. She has never opened it at that hour in the ninety days we have been watching.</p>
+    <p>The magnet on the door leaf moves away from the DRV5032 on the frame and its output pin flips. That pin change is an interrupt: the sleeping PY32F002 wakes and builds a frame of a few tens of bytes — node id, event type, sequence number, battery-low flag, CRC. <strong>It carries no timestamp, because the node has no reliable clock.</strong> The radio sends it three times with random gaps, because the band is shared and the node cannot hear an acknowledgement.</p>
+    <p>The gateway receives it, checks the CRC, checks the node id is one it knows, throws away the two repeats by node and sequence, stamps it from its own NTP-synced clock with a flag saying whether that clock is trusted, and appends it to a ring buffer in flash. <strong>At that point the event is durable even with the internet gone.</strong> Then MQTT over TLS to IoT Platform, QoS 1, on the gateway's own device certificate.</p>
+    <p>A function validates the shape, maps the node to a household, appends one immutable row to the event log and updates one mutable row — last heard from this node. <strong>It judges nothing.</strong> A 15-minute tripwire asks only flat questions: is any flat over 35°C, has any node gone silent, has any door count collapsed to zero against a baseline of four or more a day. A door opening at 3am trips none of them.</p>
+    <p>At 03:30 the nightly run rebuilds her baseline and rescores the whole cohort. On its own the 3am opening is a curiosity. Alongside six days of falling toilet-door counts it raises urgency — and raises confidence too, because two <em>independent</em> signal types agree. By 08:30 a coordinator opens a ranked list and reads the reasons, not a number.</p>
+    <p><strong>Frequent events batch; rare events go at once.</strong> A toilet door opens 7–14 times a day, so those ride in the hourly packet. Something that fires almost never costs nothing to send immediately. That means some timers live in the node rather than the cloud: the worked case is the toilet door opening and then no door opening anywhere in the flat for 45 minutes, counted by the node itself, because the cloud would not learn of the first event for up to an hour. <strong>It is a node-local rule and it is not fall detection.</strong></p>
+    <p>An hourly packet usually carries nought to two door events, one temperature and humidity reading, the loaded battery voltage, the current door state and a sequence number — roughly 15 to 30 bytes. <strong>The node never touches the internet.</strong> Only the block gateway does.</p>
+  </aside>
+  <div class="folio t-label">19 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+
+<!-- 20 — THE CLOUD, END TO END (D, full-width diagram). Signal: the ECS box. -->
+<section class="slide">
+  <div class="eyebrow t-label">The cloud, end to end</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-12 body-top">
+      <h2 class="t-title">Two batteries in the flat. One server always on.</h2>
+      <svg viewBox="0 0 1680 560" width="100%" style="margin-top:48px;" role="img"
+           aria-label="Architecture: two battery nodes to a block gateway to Alibaba Cloud in Singapore to a coordinator">
+        <g shape-rendering="crispEdges" fill="none" stroke="#0E0F10" stroke-width="1.5">
+          <rect x="0" y="36" width="250" height="72"/>
+          <rect x="270" y="36" width="250" height="72"/>
+          <rect x="0" y="228" width="520" height="104"/>
+          <rect x="0" y="430" width="520" height="88"/>
+          <rect x="1480" y="226" width="200" height="72"/>
+        </g>
+        <g shape-rendering="crispEdges" fill="none" stroke="#3F4A55" stroke-width="1.5">
+          <rect x="600" y="0" width="820" height="520"/>
+        </g>
+        <g shape-rendering="crispEdges" fill="none" stroke="#0E0F10" stroke-width="1.5">
+          <rect x="630" y="58" width="380" height="64"/>
+          <rect x="630" y="172" width="380" height="64"/>
+          <rect x="630" y="256" width="380" height="64"/>
+          <rect x="630" y="340" width="380" height="64"/>
+          <rect x="630" y="424" width="380" height="64"/>
+          <rect x="1030" y="58" width="380" height="64"/>
+          <rect x="1030" y="172" width="380" height="64"/>
+          <rect x="1030" y="256" width="380" height="64"/>
+        </g>
+        <g shape-rendering="crispEdges" fill="none" stroke="#FF4A1C" stroke-width="4">
+          <rect x="1030" y="340" width="380" height="64"/>
+        </g>
+        <g shape-rendering="crispEdges" stroke="#DDE2E7" stroke-width="1.5">
+          <line x1="260" y1="108" x2="260" y2="228"/>
+          <line x1="520" y1="280" x2="600" y2="280"/>
+          <line x1="1420" y1="262" x2="1480" y2="262"/>
+        </g>
+        <g font-family="IBM Plex Mono, monospace" font-size="24" letter-spacing="2.4" fill="#3F4A55">
+          <text x="0" y="16">IN THE FLAT</text>
+          <text x="0" y="208">IN THE BLOCK</text>
+          <text x="630" y="34">ALIBABA CLOUD · SINGAPORE</text>
+          <text x="630" y="158">FUNCTION COMPUTE</text>
+          <text x="290" y="150">433 MHz · 10 mW</text>
+          <text x="290" y="184">SENT 3× · TRANSMIT-ONLY</text>
+          <text x="0" y="376">MQTT OVER TLS</text>
+          <text x="0" y="410">WIFI OR ETHERNET</text>
+          <text x="1030" y="440">KEY MANAGEMENT · RAM</text>
+          <text x="1030" y="474">LOG SERVICE</text>
+        </g>
+        <g font-family="Inter Tight, sans-serif" font-size="26" fill="#0E0F10">
+          <text x="20" y="80">Front door node</text>
+          <text x="290" y="80">Toilet door node</text>
+          <text x="20" y="268">Block gateway</text>
+          <text x="20" y="302" font-size="22" fill="#3F4A55">De-dup, timestamp, flash · one per 50–100 flats</text>
+          <text x="652" y="98">IoT Platform</text>
+          <text x="652" y="212">fn-ingest</text>
+          <text x="652" y="296">fn-tripwire · 15 min</text>
+          <text x="652" y="380">fn-score · 03:30</text>
+          <text x="652" y="464">fn-agent · 5 min</text>
+          <text x="1052" y="98">ApsaraDB RDS · PostgreSQL</text>
+          <text x="1052" y="212">Object Storage Service</text>
+          <text x="1052" y="296">Model Studio · Qwen</text>
+          <text x="1052" y="380" font-weight="600">Elastic Compute Service</text>
+          <text x="1500" y="268">Coordinator</text>
+          <text x="20" y="472">WhatsApp Business API</text>
+          <text x="20" y="504" font-size="22" fill="#3F4A55">The one piece that is not Alibaba</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>The cloud, end to end</h5>
+    <p><strong>In the flat.</strong> Two battery nodes, each a magnetic contact; the front door one also carries temperature and humidity. They transmit at 433 MHz at no more than 10 mW e.r.p., three times with random spacing, and they are transmit-only — a node cannot be acknowledged and cannot be reconfigured over the air.</p>
+    <p><strong>In the block.</strong> One ESP32-class gateway per 50 to 100 flats. It checks the CRC, discards the two repeats by node and sequence, stamps the event from its own NTP clock with a flag saying whether that clock is trusted, and appends it to a ring buffer in flash. <strong>The event is durable at that point, even with the internet gone.</strong> Then MQTT over TLS, QoS 1, on the gateway's own device certificate, over WiFi or Ethernet at the block — not cellular, which breaks the budget.</p>
+    <p><strong>In the cloud, all of it in Singapore.</strong> Alibaba Cloud <strong>IoT Platform</strong> holds a certificate per gateway and is how we know a gateway has died, which matters because a dead gateway makes fifty flats look quiet at once. The four jobs all run on <strong>Alibaba Cloud Function Compute</strong>. <code>fn-ingest</code> validates the shape, maps the node to a household, appends one immutable row and updates one mutable row — and judges nothing. Node events land in a TimescaleDB hypertable inside the same <strong>ApsaraDB RDS for PostgreSQL</strong> instance, so the same connection and the same SQL reach both the event stream and the case records.</p>
+    <p><strong>Three timers, not one.</strong> <code>fn-tripwire</code> every fifteen minutes asks only flat questions — any flat over 35°C, any node silent, any door count collapsed to zero. <code>fn-score</code> at 03:30 rebuilds baselines and rescores the cohort. <code>fn-agent</code> every five minutes works the <code>due_actions</code> table, drafting referrals and chasing the ones nobody has acknowledged.</p>
+    <p>One <strong>Elastic Compute Service (ECS)</strong> instance serves the dashboard and is the only genuinely always-on piece. Everything else is billed when it runs. Voice notes sit in <strong>Object Storage Service (OSS)</strong>. <strong>Key Management Service (KMS)</strong> holds secrets, <strong>Resource Access Management (RAM)</strong> gives each function only the access it needs, and <strong>Log Service (SLS)</strong> takes the logs. <strong>WhatsApp Business API is the single non-Alibaba component</strong>, and it is better to name that before a judge finds it.</p>
+    <p>Confirm the Model Studio endpoint being called is the Singapore one before any pilot. For a synthetic demo it does not matter; for a real senior's voice note it matters enormously, and the answer should be the same either way.</p>
+  </aside>
+  <div class="folio t-label">20 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+
+<!-- 21 — WHERE QWEN SITS (E flow). Signal: step 03. -->
+<section class="slide">
+  <div class="eyebrow t-label">Where Qwen sits</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-12 body-top">
+      <h2 class="t-title">Scoring is arithmetic. Qwen handles language.</h2>
+      <div class="flow" style="margin-top:72px;">
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">01</span>
+          <h3>It listens</h3>
+          <p>Transcribes four languages. Sorts the reply five ways. Hears the need inside a refusal.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">02</span>
+          <h3>It drafts</h3>
+          <p>Writes the referral in the receiving organisation's own format. A human releases it.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n sig">03</span>
+          <h3>It never</h3>
+          <p>Never scores. Never sends. Never decides to climb past a no.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>Where Qwen sits</h5>
+    <p><strong>Qwen ASR</strong> transcribes her voice note, because she will send one rather than type, especially in Mandarin, Malay or Tamil. <strong>qwen-plus</strong> at temperature zero, with JSON-schema output, sorts the reply into the five outcomes — and note the third, <em>the reply does not parse</em>: a classifier returning a label cannot say "this has stopped making sense", but a language model can be asked for exactly that, with a score. The same call returns <code>declined: true</code> alongside <code>disclosed_needs</code>, which is the best argument in the whole project for using a language model at all.</p>
+    <p>A dedicated boolean for <strong>disclosure of something serious</strong> is deliberately tuned to over-trigger. A false positive costs a phone call; a false negative is the worst outcome in the system.</p>
+    <p><strong>qwen-plus</strong> also adjudicates ambiguous person-matches — is "Tan Ah Moi, Blk 123 #04-56" in the attendance register the same person as "Tan A.M., Blk 123" in the visit notes? It returns match, no-match or uncertain with its reasoning. It proposes; a human confirms. Nothing merges on a model's say-so. <strong>qwen-max</strong> drafts the referral, because that is the only outward-facing prose in the system and volume is low.</p>
+    <p><strong>Three hard lines the team should be able to recite.</strong> It never computes urgency or confidence — a model that outputs a number cannot be re-run for the same number, cannot be audited and cannot explain itself, and every case has to carry a ranked list a coordinator can disagree with. It never sends anything; it drafts and a named human releases with one click. It never decides to climb past a no; that needs deterioration over a set number of days, a second independent signal and a coordinator's sign-off, all checked in code and auditable in the log.</p>
+    <p><strong>Honest caveats.</strong> Tamil is assumed, not verified — nobody has fed Model Studio real Tamil audio, and until someone has, the defensible scope is English, Mandarin and Malay with Tamil routed to a human. And a model's stated confidence is not a probability: treat it as a sorting key for which replies a human should read first, never as a licence to act without one.</p>
+  </aside>
+  <div class="folio t-label">21 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+
+
+
+<!-- 22 — HOW THE SCORE IS COMPUTED (C, number). Signal: the mega numeral. -->
+<section class="slide">
+  <div class="eyebrow t-label">How the score is computed</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-7 body-top">
+      <div class="t-mega sig">55</div>
+      <p class="t-subtitle" style="margin-top:24px;">The confidence ceiling on a sensor-only case. The hardware alone can never authorise acting past a refusal.</p>
+    </div>
+    <div class="evidence-5 body-top stack">
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">162</span><span class="k">What the urgency caps sum to, not 100</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">60</span><span class="k">The high-urgency line</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">Three</span><span class="k">Channels needed to cross it</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">Two axes</span><span class="k">Urgency and confidence, never one number</span></div>
+      <div class="hr-mist"></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>How the score is computed</h5>
+    <p><strong>Urgency is a capped sum of per-channel contributions.</strong> The caps sum to 162 rather than 100 on purpose: to cross 60, the high-urgency line, takes at least three channels at moderate or two at severe. <strong>No single channel can reach high urgency alone</strong> — the weights themselves enforce the independence requirement rather than leaving it to a separate rule that somebody could forget.</p>
+    <p><strong>Confidence is five weighted components</strong> — coverage, corroboration, reliability, recency, consistency — and then hard caps that bind absolutely, whatever the components say. <code>cap_single_family = 55</code> applies when only one independent signal family is contributing.</p>
+    <p><strong>That is the number worth defending.</strong> It writes "silence never escalates alone" directly into the confidence axis, so a sensor-only case <em>cannot</em> reach the dispatch column of the grid however bad it looks. It reaches the verification column instead, which is where it belongs. The hardware can raise a question. It can never answer one.</p>
+    <p>The two axes are never collapsed into one number. Urgency is how bad and how fast; confidence is how much the system trusts its own reading. The decisive cell is high urgency with low confidence, and it buys <strong>verification, not dispatch</strong> — sending someone on a weak signal burns the trust needed for the next ten cases.</p>
+    <p>Every case carries the ranked list of contributing signals, so a coordinator reads reasons rather than a number and can disagree with the ranking. That requirement is also why Qwen never computes the score: a model that outputs a number cannot be re-run for the same number and cannot be audited.</p>
+    <p><strong>Four source families, and a fifth we deliberately do not have.</strong> We reconcile in-flat sensing, the operator's own service and attendance records, human observation by staff and befrienders, and her own words. The team has ruled out a neighbour or public reporting channel: a neighbour will not take time out of their day, a friend might, and we could not establish who is reporting or what standing they have. <strong>An unverifiable report is worse than no report, because it enters the system looking like evidence</strong> and then has to be weighed, matched to a person and possibly acted on.</p>
+  </aside>
+  <div class="folio t-label">22 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+
+<!-- 23 — TRACKING TO RESOLUTION (E flow). Signal: step 03. -->
+<section class="slide">
+  <div class="eyebrow t-label">Tracking to resolution</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-12 body-top">
+      <h2 class="t-title">A case cannot close while a referral is open.</h2>
+      <div class="flow" style="margin-top:72px;">
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">01</span>
+          <h3>Released</h3>
+          <p>Drafted, then a named human sends it. The only gate.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">02</span>
+          <h3>Chased</h3>
+          <p>Four hours, re-ping. Twelve, a supervisor. Seven days, reassign.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n sig">03</span>
+          <h3>Blocked</h3>
+          <p>A database trigger refuses to close the case while anything is open.</p>
+        </div>
+      </div>
+      <p class="t-body" style="margin-top:48px;">Design rules are constraints, not hopes. That is why ApsaraDB RDS for PostgreSQL.</p>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>Tracking to resolution</h5>
+    <p>A referral moves drafted → sent → acknowledged → in progress → resolved. A coordinator releases it between drafted and sent; that is the human-in-the-loop gate and it costs one click. The receiving organisation acknowledges through a link with no account and nothing to install, because they are not the customer.</p>
+    <p><code>fn-agent</code>, on <strong>Alibaba Cloud Function Compute</strong>, works a <code>due_actions</code> table every five minutes. No acknowledgement after four hours and it re-pings the same contact; after twelve, it escalates to a supervisor; stalled in progress for seven days and it reassigns to an alternate eligible organisation. Every transition is written to an append-only log, which is what lets anyone reconstruct why something happened.</p>
+    <p><strong>A case closes only when every referral attached to it closes.</strong> One case often needs several things at once — a visit, the utilities restored, a deep clean — and a cleaned flat with the water still off must never read as resolved.</p>
+    <p><strong>Why PostgreSQL and not a document store.</strong> The contact budget is a windowed aggregate — count over the last ten days, and the time of the last message — evaluated on the hot path before every outbound message. SQL window functions do that in one statement; anything else re-implements them in application code and gets the boundary conditions wrong.</p>
+    <p>And the design rules become <strong>constraints the database enforces</strong>. A referral cannot be marked sent without a human release. A case cannot close while a referral is open. In a document store those are hopes held in whichever service last touched the record. Node events sit in a TimescaleDB hypertable in the same instance, so the same connection and the same SQL reach both the event stream and the case records.</p>
+  </aside>
+  <div class="folio t-label">23 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- ===== DIVIDER 04 — WHERE WE FIT ================================== -->
+<section class="slide slide--dark" data-kind="divider">
+  <div class="grid">
+    <div class="span-8" style="align-self:center;">
+      <div class="t-section sig">04</div>
+      <h2 class="t-title" style="margin-top:24px;">Where we fit</h2>
+    </div>
+  </div>
+</section>
+
+<!-- 18 — THE AIC SLIDE (E flow). Signal: step 03. -->
+<section class="slide">
+  <div class="eyebrow t-label">The question a judge will ask</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-12 body-top">
+      <h2 class="t-title">Coordination is solved. The ninety days between are not.</h2>
+      <div class="flow" style="margin-top:48px;--h3h:192px;">
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">01</span>
+          <h3>What AIC runs</h3>
+          <p>BRIGHT for referrals, since January 2025. interRAI. One shared care plan.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n">02</span>
+          <h3>What they share</h3>
+          <p>Each one captures her when a professional is present.</p>
+        </div>
+        <div class="step">
+          <div class="flow-rule"></div>
+          <span class="n sig">03</span>
+          <h3>Where we sit</h3>
+          <p>We watch the days between, and hand them a ranked referral.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>The question a judge will ask</h5>
+    <p>AIC runs the coordination layer live. BRIGHT handles referrals and case assignment, in use since January 2025. interRAI is the common assessment. CCPS holds one shared care plan. Coordination is solved, and we say so first.</p>
+    <p>All three are event-based &#8212; an assessment, a referral, a care plan review &#8212; each capturing her at a moment when a professional is present. AIC's published workflow begins with &#8220;identify seniors with care issues&#8221;, done by people. Automated detection and triage of the interval is not described in anything published, and a quarterly assessment cannot see a three-week slide.</p>
+    <p>Do not claim nobody detects anything: enhanced home care already includes round-the-clock technology-enabled fall monitoring. Our claim is narrow and temporal.</p>
+    <p>Risk to name out loud: from early 2027 the Health Information Act lets clusters pass AIC a senior's contact details and risk flags for prioritised outreach. Nothing published says whether that extends to continuous monitoring. If it does, this gap closes. AIC is both our route to scale and our likeliest competitor.</p>
+    <p>No conversation with AIC has taken place. This is our reading, not an agreement.</p>
+  </aside>
+  <div class="folio t-label">24 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 25 — THE SCORECARD AGAINST AIC (D, comparison). Signal: the row we win. -->
+<section class="slide">
+  <div class="eyebrow t-label">Us against AIC</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-5 body-top">
+      <h2 class="t-title">We lose four rows and win two.</h2>
+      <p class="t-body" style="margin-top:48px;">They decide whether she is found in March or September.</p>
+    </div>
+    <div class="evidence-7 body-top stack">
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">Knows who she is</span><span class="k">AIC · BRIGHT</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">Assesses her needs</span><span class="k">AIC · interRAI</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">Routes a referral</span><span class="k">AIC · BRIGHT</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">One shared care plan</span><span class="k">AIC · CCPS</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v sig">Sees the weeks between</span><span class="k">Us · theirs are all event-based</span></div>
+      <div class="hr-mist"></div>
+      <div class="figrow"><span class="v">Confirms somebody turned up</span><span class="k">Us · not described in anything published</span></div>
+      <div class="hr-mist"></div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>Us against AIC</h5>
+    <p>This replaces a chart that scored us against pendant alarms, monitoring products and a WhatsApp group. Comparing ourselves to a WhatsApp group flatters us, and nobody in the room is choosing between those options. AIC is the real reference point and the honest comparison is the stronger one.</p>
+    <p><strong>We lose the first four rows outright and we should say so first.</strong> AIC holds the register, runs the assessment through interRAI, routes referrals through BRIGHT live since January 2025, and holds one shared care plan in CCPS. We read their record; we do not replace it.</p>
+    <p><strong>The fifth row is the whole product.</strong> Every one of those systems is event-based — an assessment, a referral, a care plan review — each capturing her at a moment when a professional is present. Continuous observation of the interval between those moments is what is missing, and a quarterly assessment cannot see a three-week slide.</p>
+    <p><strong>The sixth row's wording is load-bearing.</strong> "Not described in anything published" is a claim about the literature, not about AIC's capability. Never say they cannot, or that they do not. If someone in the room knows otherwise, the honest answer is that we read what is published and would be glad to be corrected.</p>
+    <p><strong>Say the losing rows out loud before the winning ones.</strong> A table where the challenger wins every row tells a judge the challenger drew the table. Conceding four of six is what makes the two we claim worth examining.</p>
+    <p>Enhanced home care already includes round-the-clock technology-enabled fall monitoring, so detection is not absent from the sector either. Our claim is narrow and temporal. And the risk to name: from early 2027 the Health Information Act lets clusters pass AIC a senior's contact details and risk flags for prioritised outreach. Nothing published says whether that extends to continuous monitoring. If it does, row five closes. No conversation with AIC has taken place.</p>
+  </aside>
+  <div class="folio t-label">25 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+
+<!-- 19 — THE BUYER (D, chart). Signal: the 2025 bar. -->
+<section class="slide">
+  <div class="eyebrow t-label">The buyer</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-5 body-top">
+      <h2 class="t-title">It doubled in two years.</h2>
+      <p class="t-body" style="margin-top:48px;">A multi-centre operator already runs the visits. What they lack is the weeks in between.</p>
+      <p class="t-label" style="margin-top:48px;">AAoMS, April 2025</p>
+    </div>
+    <div class="evidence-7 body-top">
+      <svg viewBox="0 0 980 640" width="100%" role="img" aria-label="Active Ageing Centres, 119 in 2023 rising to 223 in April 2025">
+        <g shape-rendering="crispEdges">
+          <rect x="120" y="314" width="200" height="250" fill="#DDE2E7"/>
+          <rect x="520" y="96" width="200" height="468" fill="#FF4A1C"/>
+          <line x1="40" y1="564" x2="940" y2="564" stroke="#0E0F10" stroke-width="1.5"/>
+        </g>
+        <g font-family="Inter Tight, sans-serif" font-variant-numeric="tabular-nums">
+          <text x="220" y="282" font-size="56" font-weight="600" fill="#0E0F10" text-anchor="middle">119</text>
+          <text x="620" y="64" font-size="56" font-weight="600" fill="#0E0F10" text-anchor="middle">223</text>
+          <text x="220" y="612" font-size="28" font-weight="500" fill="#3F4A55" text-anchor="middle">2023</text>
+          <text x="620" y="612" font-size="28" font-weight="500" fill="#3F4A55" text-anchor="middle">April 2025</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>The buyer</h5>
+    <p>Active Ageing Centres, count, 2023 and April 2025. Axis from zero. Source: Annals of the Academy of Medicine Singapore, AAC 2.0 paper, under Age Well SG.</p>
+    <p>Sell to a multi-centre operator first. They already hold the relationships and run the visit rota, and they can authorise a pilot alone without an MOU between competing agencies. Note that the old argument — that fragmentation between centres is the problem — is no longer the pitch, because AIC coordinates across bodies already. The pitch is the interval.</p>
+    <p>Named multi-centre operators: NTUC Health, Thye Hua Kwan Moral Charities, Lions Befrienders, St Luke's ElderCare, Fei Yue. Per-operator centre totals are not public.</p>
+    <p>We present no market size. Building one bottom-up needs public senior-population data we have not sourced, and we will not estimate it.</p>
+  </aside>
+  <div class="folio t-label">26 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 20 — STANDING (G index, the one dense slide). Signal: title phrase. -->
+<section class="slide">
+  <div class="eyebrow t-label">Standing</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="span-12 body-top">
+      <h2 class="t-title">Exactly what we have <span class="sig">and exactly what we don't.</span></h2>
+    </div>
+    <div class="claim-5 idx" style="margin-top:72px;">
+      <h4>What we have</h4>
+      <ul>
+        <li>A working prototype</li>
+        <li>Two sensor designs, costed</li>
+        <li>A buyer who can act alone</li>
+        <li>A consent model that survives a no</li>
+        <li>One first-hand account</li>
+      </ul>
+    </div>
+    <div class="evidence-7 idx" style="margin-top:72px;">
+      <h4>What we don't</h4>
+      <ul>
+        <li>No users, no pilot, no revenue</li>
+        <li>No waitlist, no letter of intent</li>
+        <li>No sector credentials</li>
+        <li>No field measurement of battery life</li>
+        <li>No proof of how centres visit today</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>Standing</h5>
+    <p>Team: [TEAM NAME], [ROLE]. An NYP student team. The prototype was built in a hackathon.</p>
+    <p>The last line on the right is the load-bearing assumption of the whole product and it is unverified. No AAC visit frequency or caseload ratio is published anywhere public. If centres already triage well by need, "turns a rota into a ranked queue" stops being a value proposition, and we would rather find that out in week three than in year two.</p>
+    <p>Archetype note: this is the one deliberately dense slide in the deck. The density is the argument — a team that lists its gaps as precisely as its assets is easier to believe.</p>
+  </aside>
+  <div class="folio t-label">27 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 21 — THE MEASUREMENTS (E flow, vertical). Signal: step 03. -->
+<section class="slide">
+  <div class="eyebrow t-label">What would have to be true</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-5 body-top">
+      <h2 class="t-title">Three measurements. None taken yet.</h2>
+    </div>
+    <div class="evidence-7 body-top">
+      <div class="flow-v">
+        <div class="step">
+          <div class="n">01</div>
+          <div>
+            <h3>Does the rota assumption hold?</h3>
+            <p class="t-body">How one operator orders visits, and the caseload per coordinator.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">02</div>
+          <div>
+            <h3>Do their notes contain the signal?</h3>
+            <p class="t-body">Run their logbook prose through the environment scale, retrospectively.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n sig">03</div>
+          <div>
+            <h3>Does a case reach a knocked-on door?</h3>
+            <p class="t-body">Live in one district. Confirmed completions, not alerts raised.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>What would have to be true</h5>
+    <p>Each is stated as the figure that would be measured, not one we hold or forecast. If the first comes back saying centres already triage by need, the thesis is wrong.</p>
+    <p>Measurement two needs nobody's permission — the centre already owns two years of messy logbook prose. Feed it through the seven-dimension environment scale retrospectively and a trend curve falls out of data they have had all along.</p>
+    <p>Measurement three is the only one that matters commercially. Alerts raised is a vanity metric; confirmed completions is the product.</p>
+  </aside>
+  <div class="folio t-label">28 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+<!-- 22 — THE ASK AND THE CLOSE (I). Signal: the mega numeral. -->
+<section class="slide">
+  <div class="eyebrow t-label">The ask</div>
+  <div class="ledger-rule"></div>
+  <div class="grid">
+    <div class="claim-7 body-top">
+      <div class="t-mega sig">6</div>
+      <p class="t-subtitle" style="margin-top:24px;">Months, one operator, one district — from records they already own.</p>
+      <p class="t-body" style="margin-top:48px;">AIC knows who she is. We tell them how she is today.</p>
+    </div>
+    <div class="evidence-5 body-top">
+      <svg viewBox="0 0 560 120" width="100%" role="img" aria-label="Six month pilot split: two weeks baseline, ten weeks live triage, twelve weeks measured outcome">
+        <g shape-rendering="crispEdges">
+          <rect x="0" y="0" width="46" height="56" fill="#DDE2E7"/>
+          <rect x="48" y="0" width="232" height="56" fill="#3F4A55"/>
+          <rect x="282" y="0" width="278" height="56" fill="#0E0F10"/>
+        </g>
+      </svg>
+      <div class="stack" style="margin-top:24px;">
+        <div class="hr-mist"></div>
+        <div class="figrow"><span class="v">2 weeks</span><span class="k">Baseline</span></div>
+        <div class="hr-mist"></div>
+        <div class="figrow"><span class="v">10 weeks</span><span class="k">Live triage</span></div>
+        <div class="hr-mist"></div>
+        <div class="figrow"><span class="v">12 weeks</span><span class="k">Measured outcome</span></div>
+        <div class="hr-mist"></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h5>The ask</h5>
+    <p>We are asking for a pilot, not capital. Any funding figure attached to this deck is illustrative. Phase lengths are a proposal, not a measurement.</p>
+    <p>Two weeks of baseline with nothing scored. Ten weeks of live triage with a coordinator in the loop. Twelve weeks to a measured outcome, counted as confirmed completions.</p>
+    <p>The close: we don't monitor her, we represent her. AIC holds the record of who she is. Nobody holds a reading of how she is today, and that interval is the whole of our product.</p>
+  </aside>
+  <div class="folio t-label">29 / 29</div>
+  <div class="wordmark t-label">Gotong</div>
+</section>
+
+</div>
+
+<div id="notes-panel"></div>
+<div class="chrome" id="chrome"></div>
+<div class="hint">← → · pgup pgdn · home end · N for notes</div>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var chrome = document.getElementById('chrome');
+  var i = 0;
+
+  function fit(){
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    document.documentElement.style.setProperty('--s', s);
+  }
+
+  var panel = document.getElementById('notes-panel');
+
+  function paintNotes(){
+    var el = slides[i].querySelector('.notes');
+    panel.innerHTML = el ? el.innerHTML : '';
+  }
+
+  function show(n){
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function(el, k){ el.classList.toggle('is-current', k === i); });
+    chrome.innerHTML = '<b>' + String(i + 1).padStart(2, '0') + '</b> / ' + slides.length;
+    paintNotes();
+  }
+
+  document.addEventListener('keydown', function(e){
+    switch(e.key){
+      case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ':
+        show(i + 1); e.preventDefault(); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
+        show(i - 1); e.preventDefault(); break;
+      case 'Home': show(0); e.preventDefault(); break;
+      case 'End':  show(slides.length - 1); e.preventDefault(); break;
+      case 'n': case 'N':
+        document.body.classList.toggle('show-notes'); e.preventDefault(); break;
+    }
+  });
+
+  // fit on every route a viewport can change by: a plain resize event is not
+  // always fired (device emulators, mobile URL-bar collapse), which leaves the
+  // scale stale and the slide the wrong size for the window.
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.documentElement);
+  fit();
+  show(0);
+})();
+</script>
+</body>
+</html>

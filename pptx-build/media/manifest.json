@@ -1,0 +1,122 @@
+[
+ {
+  "n": 2,
+  "file": "media/s02-01-woman-alone-lamplight.png",
+  "src": "01-woman-alone-lamplight.jpg",
+  "x": 0.75,
+  "y": 1.463,
+  "w": 4.8056,
+  "h": 6.037,
+  "bleed": true
+ },
+ {
+  "n": 3,
+  "file": "media/s03-17-two-women-colourful-window.png",
+  "src": "17-two-women-colourful-window.jpg",
+  "x": 0.75,
+  "y": 5.7407,
+  "w": 4.8056,
+  "h": 1.7593,
+  "bleed": true
+ },
+ {
+  "n": 5,
+  "file": "media/s05-09-woman-sunglasses-pout.png",
+  "src": "09-woman-sunglasses-pout.jpg",
+  "x": 0.75,
+  "y": 4.1019,
+  "w": 3.8426,
+  "h": 2.6481,
+  "bleed": false
+ },
+ {
+  "n": 5,
+  "file": "media/s05-10-woman-bold-retro-outfit.png",
+  "src": "10-woman-bold-retro-outfit.jpg",
+  "x": 4.8241,
+  "y": 4.1019,
+  "w": 3.8426,
+  "h": 2.6481,
+  "bleed": false
+ },
+ {
+  "n": 5,
+  "file": "media/s05-11-man-playful-pose-suit.png",
+  "src": "11-man-playful-pose-suit.jpg",
+  "x": 8.8981,
+  "y": 4.1019,
+  "w": 3.8426,
+  "h": 2.6481,
+  "bleed": false
+ },
+ {
+  "n": 6,
+  "file": "media/s06-14-hdb-block-singapore.png",
+  "src": "14-hdb-block-singapore.jpg",
+  "x": 7.8056,
+  "y": 1.463,
+  "w": 4.8056,
+  "h": 6.037,
+  "bleed": true
+ },
+ {
+  "n": 7,
+  "file": "media/s07-08-seniors-chair-exercise-class.png",
+  "src": "08-seniors-chair-exercise-class.jpg",
+  "x": 0.75,
+  "y": 3.8889,
+  "w": 3.8426,
+  "h": 1.7593,
+  "bleed": false
+ },
+ {
+  "n": 7,
+  "file": "media/s07-03-woman-phone-kitchen-table.png",
+  "src": "03-woman-phone-kitchen-table.jpg",
+  "x": 4.8241,
+  "y": 3.8889,
+  "w": 3.8426,
+  "h": 1.7593,
+  "bleed": false
+ },
+ {
+  "n": 7,
+  "file": "media/s07-15-man-opening-envelope.png",
+  "src": "15-man-opening-envelope.jpg",
+  "x": 8.8981,
+  "y": 3.8889,
+  "w": 3.8426,
+  "h": 1.7593,
+  "bleed": false
+ },
+ {
+  "n": 9,
+  "file": "media/s09-05-man-walking-traditional-street.png",
+  "src": "05-man-walking-traditional-street.jpg",
+  "x": 0.75,
+  "y": 1.463,
+  "w": 4.8056,
+  "h": 6.037,
+  "bleed": true
+ },
+ {
+  "n": 10,
+  "file": "media/s10-16-woman-smiling-front-door.png",
+  "src": "16-woman-smiling-front-door.jpg",
+  "x": 7.8056,
+  "y": 1.463,
+  "w": 4.8056,
+  "h": 6.037,
+  "bleed": true
+ },
+ {
+  "n": 15,
+  "file": "media/s15-07-care-worker-headset-desk.png",
+  "src": "07-care-worker-headset-desk.jpg",
+  "x": 0.75,
+  "y": 4.0741,
+  "w": 11.8333,
+  "h": 3.4259,
+  "bleed": true
+ }
+]

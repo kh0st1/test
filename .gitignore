@@ -1,0 +1,22 @@
+# Dependencies — reinstall with: npm install pptxgenjs
+node_modules/
+
+# PPTX build artefacts — all regenerable with: node build.js
+pptx-build/_out-*.pptx
+pptx-build/_render-*/
+pptx-build/_render/
+decks/_render/
+report/_check_*.png
+report/_diag.png
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+*.swp
+
+# Backups
+*.bak
+
+# Scratch
+*.tmp
+_scratch/

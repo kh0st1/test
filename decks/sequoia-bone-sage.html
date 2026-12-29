@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gotong — Sequoia deck — Bone &amp; Sage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Garet is not on Google Fonts. The spec names Poppins / Hanken Grotesk / Figtree as the
+     correct substitutes and rules out Montserrat and Inter. Poppins chosen: nearest
+     geometric skeleton. Body is Arial, which the spec names literally (a system face). -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================================
+   STYLE A — "BONE & SAGE"
+   Canvas 1440 x 810. 1px here == 1pt in the spec. Margin 81 all sides.
+   Header rule y109. Content band y158 -> 729.
+   ========================================================================== */
+
+:root{
+  --bone:#E7E5D7; --charcoal:#222223; --white:#FFFFFF; --warm:#322D29;
+  --sage:#869A69; --olive:#A2B687; --lime:#ADBA5E; --blue:#65AAC2; --chip:#0F1015;
+  --k:1;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:#15150f;
+  font-family:Arial,Helvetica,"Liberation Sans",sans-serif;
+  overflow:hidden; -webkit-font-smoothing:antialiased;
+}
+/* Viewport fitting. The scale lives on #fitter together with the centring translate,
+   with a centre transform-origin, so the computed transform ALWAYS carries a scale
+   component. Width/height are the raw canvas size — no calc() that could fail and
+   leave the stage unscaled and clipped on a narrow screen. */
+#fitter{
+  position:absolute; left:50%; top:50%;
+  width:1440px; height:810px;
+  transform:translate(-50%,-50%) scale(var(--k));
+  transform-origin:center center;
+}
+#stage{width:1440px; height:810px}
+
+.slide{position:absolute; inset:0; width:1440px; height:810px; overflow:hidden; display:none}
+.slide.on{display:block}
+.slide.light{background:var(--bone); color:var(--charcoal)}
+.slide.dark {background:var(--charcoal); color:var(--white)}
+
+/* ---- gradient wash: grainy iridescent blobs bleeding off opposite corners ----
+   DEVIATION 3 (approved): restrained to one corner, or none, on the data slides. */
+.blob{position:absolute; pointer-events:none; z-index:0}
+.blob-tl{
+  left:-268px; top:-312px; width:1020px; height:830px;
+  background:
+    radial-gradient(44% 48% at 32% 44%, rgba(162,182,135,.78), rgba(162,182,135,0) 72%),
+    radial-gradient(40% 44% at 58% 28%, rgba(126,193,193,.62), rgba(126,193,193,0) 72%),
+    radial-gradient(38% 42% at 44% 64%, rgba(187,172,208,.55), rgba(187,172,208,0) 72%),
+    radial-gradient(34% 38% at 68% 60%, rgba(173,214,183,.60), rgba(173,214,183,0) 72%);
+}
+.blob-br{
+  right:-300px; bottom:-330px; width:1060px; height:870px;
+  background:
+    radial-gradient(44% 48% at 66% 58%, rgba(162,182,135,.72), rgba(162,182,135,0) 72%),
+    radial-gradient(40% 44% at 44% 70%, rgba(126,193,193,.58), rgba(126,193,193,0) 72%),
+    radial-gradient(38% 42% at 60% 38%, rgba(187,172,208,.52), rgba(187,172,208,0) 72%),
+    radial-gradient(34% 38% at 34% 44%, rgba(173,214,183,.56), rgba(173,214,183,0) 72%);
+}
+.light .blob{opacity:.80}
+.dark  .blob{opacity:.42}
+.grain{
+  position:absolute; inset:0; z-index:0; pointer-events:none; opacity:.17;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.dark .grain{opacity:.10}
+.layer{position:absolute; inset:0; z-index:2}
+
+/* ---- header band, every slide ---- */
+.hdr-mark{position:absolute; left:81px; top:68px; width:28px; height:26px}
+.hdr-word{position:absolute; left:114px; top:68px; font-family:'Poppins',sans-serif;
+  font-weight:700; font-size:26px; line-height:26px; text-transform:uppercase}
+.hdr-date{position:absolute; right:81px; top:66px; font-family:'Poppins',sans-serif;
+  font-weight:400; font-size:24px; line-height:28px; text-align:right}
+.hdr-rule{position:absolute; left:81px; top:109px; width:1278px; height:1.5px; background:currentColor}
+
+/* ---- type ----
+   DEVIATION 1 (REVISED, approved): the 90pt tier originally carried a category label
+   ("FIVE VERBS") while the slide's actual conclusion sat at 18pt in a corner. The
+   hierarchy was inverted. Titles are now CLAIMS, set at 60pt caps (.claim) because a
+   sentence will not hold at 90pt; 90pt caps (.title90) is kept only where the claim is
+   genuinely three or four words. The earlier 28-32pt "takeaway line" tier is REMOVED -
+   it was the wrong fix. Body rises from the spec's 18pt to 32pt and the prose is halved:
+   short declaratives, one glance each. This knowingly breaks the one-body-size rule. */
+.hero{font-family:'Poppins',sans-serif; font-weight:700; font-size:192px; line-height:.90;
+  text-transform:uppercase; letter-spacing:-.01em}
+.title90{font-family:'Poppins',sans-serif; font-weight:700; font-size:90px; line-height:.90;
+  text-transform:uppercase}
+.claim{font-family:'Poppins',sans-serif; font-weight:700; font-size:60px; line-height:.90;
+  text-transform:uppercase}
+.subtitle{font-family:'Poppins',sans-serif; font-weight:400; font-size:68px; line-height:.95}
+.body{font-size:32px; line-height:1.30}
+.cardbody{font-size:26px; line-height:1.35}
+.verb{font-family:'Poppins',sans-serif; font-weight:700; font-size:40px; line-height:1.05}
+.gloss{font-size:24px; line-height:1.25}
+.ch{font-family:'Poppins',sans-serif; font-weight:700; font-size:32px; line-height:1.12}
+.metric{font-family:'Poppins',sans-serif; font-weight:700; font-size:94.8px; line-height:.90}
+.lbl20b{font-family:'Poppins',sans-serif; font-weight:700; font-size:24px; line-height:30px;
+  text-transform:uppercase}
+.lbl24{font-family:'Poppins',sans-serif; font-weight:400; font-size:24px; line-height:32px}
+.lbl20{font-family:'Poppins',sans-serif; font-weight:400; font-size:24px; line-height:30px}
+
+/* DEVIATION 5 (REVISED): the 11.5pt footnote tier is withdrawn from the face of the
+   slides. A presentation is simple words; the presenter supplies the elaboration.
+   Nothing below 24px is visible on any slide. The sourcing and the caveats are NOT
+   deleted — every one moves into a .notes block, hidden by default, toggled with N
+   for rehearsal, and printed as an appendix under each slide. */
+.notes{display:none}
+body.show-notes .notes{
+  display:block; position:absolute; left:81px; right:81px; bottom:28px; z-index:9;
+  width:auto !important;
+  font-family:'Poppins',sans-serif; font-weight:400; font-size:17px; line-height:22px;
+  color:#fff; background:rgba(15,16,21,.90); padding:16px 20px; border-radius:14px;
+}
+body.show-notes .slide:not(.on) .notes{display:none}
+body.show-notes .notes{max-height:540px; overflow-y:auto}
+
+/* A full appendix page. The hardware BOM plus its regulatory position is far more than
+   a margin band can hold, so it prints as its own page after the slide it belongs to.
+   Screen-hidden: it is reference material, not a slide, and it is not counted by the
+   deck navigation. */
+.appendix{display:none}
+
+/* ---- ornament: 3.0 / 1.5 / 0.3-0.5 only ---- */
+.abs{position:absolute}
+.box{position:absolute; border:3px solid currentColor; border-radius:28px}
+.hair{position:absolute; height:1.5px; background:currentColor}
+
+/* DEVIATION 4 (approved): card HEIGHT is set per slide to the real content rather than
+   padded to the source's fixed 286, and the 3-up row is used only where three genuine
+   parallel points exist. Width and the 25pt gutter are unchanged. */
+.card{position:absolute; background:var(--sage); border-radius:28px;
+  border:3px solid var(--warm); color:var(--white)}
+.dark .card{border-color:var(--white)}
+.pill{position:absolute; height:64px; background:var(--white); border:3px solid var(--warm);
+  border-radius:32px; display:flex; align-items:center; padding:0 18px 0 24px; color:var(--charcoal)}
+.dark .pill{border-color:var(--charcoal)}
+.pill .pl{font-family:'Poppins',sans-serif; font-weight:700; font-size:28px; line-height:1;
+  text-transform:uppercase; white-space:nowrap}
+.bsq{width:25px; height:25px; border-radius:6px; background:var(--blue);
+  border:3px solid var(--warm); margin-left:auto; flex:0 0 25px}
+.badge{position:absolute; width:97px; height:97px; border-radius:20px; background:var(--sage);
+  border:3px solid currentColor; font-family:'Poppins',sans-serif; font-weight:700;
+  font-size:50.5px; line-height:91px; text-align:center; color:var(--white)}
+.disc{position:absolute; width:42px; height:42px; border-radius:50%; background:var(--sage);
+  color:var(--white); font-family:'Poppins',sans-serif; font-weight:700; font-size:24px;
+  line-height:42px; text-align:center}
+
+/* ---- photography: real Pexels frames, masked to radius 28 with a 3pt stroke in the
+   opposite ink, bleeding off the bottom where the archetype calls for it.
+   Text never sits on a photograph - captions always land on plain ground. ---- */
+.photo{position:absolute; border:3px solid currentColor; border-radius:28px; overflow:hidden}
+.photo img{width:100%; height:100%; object-fit:cover; display:block}
+.pcap{position:absolute; font-size:24px; line-height:1.25}
+
+/* ---- stat pills ---- */
+.spill{position:absolute; width:538px; height:66px; border-radius:33px; border:3px solid currentColor}
+.spill.fill{background:var(--olive); border-color:var(--warm)}
+.spill .fig{position:absolute; left:25px; top:16px; font-family:'Poppins',sans-serif;
+  font-weight:700; font-size:32px; line-height:32px; color:var(--charcoal)}
+.spill .slab{position:absolute; left:152px; top:19px; right:22px; font-family:'Poppins',sans-serif;
+  font-weight:400; font-size:24px; line-height:26px; text-transform:lowercase; color:var(--charcoal)}
+
+/* ---- DEVIATION 6 (approved): comparison table INVENTED. Built only from the style's own
+   vocabulary: 1.5pt horizontal rules matching the header rule, NO vertical lines, our
+   column a sage fill behind charcoal text (DEVIATION 2: sage is never type).
+   Headers sit in a fixed-height box, bottom-aligned, so a header that wraps to two lines
+   does not shunt the row out of line with its neighbours. ---- */
+.tbl{position:absolute; left:81px; width:1278px}
+.tbl .rrule{position:absolute; left:0; width:1278px; height:1.5px; background:currentColor}
+.tbl .colfill{position:absolute; background:var(--sage); border-radius:6px}
+.tbl .cell{position:absolute; font-size:24px; line-height:28px}
+.tbl .chd{position:absolute; height:34px; display:flex; align-items:flex-end;
+  font-family:'Poppins',sans-serif; font-weight:700; font-size:24px; line-height:28px}
+.tbl .ours{color:var(--charcoal)}
+
+/* ---- team ---- */
+.plate{position:absolute; width:279px; height:197px; border:3px solid currentColor; border-radius:28px}
+.port{position:absolute; width:233px; height:234px; border:3px solid currentColor; border-radius:28px}
+.light .port{background:#DAD8CB}
+.portnote{position:absolute; left:16px; right:16px; bottom:14px;
+  font-family:'Poppins',sans-serif; font-weight:400; font-size:11.5px; line-height:15px; opacity:.8}
+
+/* ---- charts: spec idiom. Splined lines, round dot markers, horizontal gridlines only,
+   no vertical gridlines, no axis lines, no bounding box, always inside a 3pt panel. ---- */
+.chart text{font-family:'Poppins',sans-serif; font-weight:400}
+.tick{font-size:24px}
+.lgd{font-size:24px}
+
+#chrome{position:fixed; right:18px; bottom:14px; z-index:50; font-family:'Poppins',sans-serif;
+  font-size:13px; letter-spacing:.04em; color:rgba(231,229,215,.72); user-select:none}
+#chrome b{font-weight:700; color:#E7E5D7}
+#hint{position:fixed; left:18px; bottom:14px; z-index:50; font-family:'Poppins',sans-serif;
+  font-size:12px; color:rgba(231,229,215,.40)}
+
+@media print{
+  @page{size:1440px 810px; margin:0}
+  html,body{overflow:visible; background:#fff}
+  #fitter{position:static; width:auto; height:auto; transform:none}
+  #stage{width:auto; height:auto; transform:none}
+  .slide{position:relative; display:block !important; inset:auto; width:1440px; height:810px;
+    page-break-after:always; break-after:page}
+  .slide:last-child{page-break-after:auto; break-after:auto}
+  /* Notes print as an appendix under each slide, in the bottom margin band. */
+  /* Two columns so the longest appendix (the hardware BOM caveats) fits the page band
+     without dropping below a legible print size. */
+  .notes{
+    display:block !important; position:absolute; left:81px; top:732px; width:1278px;
+    font-family:'Poppins',sans-serif; font-weight:400; font-size:10.5px; line-height:13px;
+    color:#44403c; background:none; padding:0; border-top:1.5px solid #bdbaa9; padding-top:6px;
+    column-count:3; column-gap:26px;
+  }
+  /* One slide's note runs long and its own content ends at y700, so it starts higher. */
+  .notes.tall{top:708px}
+  /* The hardware BOM and its regulatory position print as a full page of their own,
+     immediately after the slide they belong to. */
+  .appendix{
+    display:block; width:1440px; height:810px; box-sizing:border-box; padding:70px 81px;
+    background:#E7E5D7; color:#222223; font-family:'Poppins',sans-serif; font-weight:400;
+    font-size:12.5px; line-height:15.5px;
+    column-count:3; column-gap:34px;
+    page-break-after:always; break-after:page;
+  }
+  .appendix .apx-title{
+    column-span:all; font-size:34px; font-weight:700; line-height:1; text-transform:uppercase;
+    margin:0 0 6px;
+  }
+  .appendix .apx-sub{column-span:all; font-size:12.5px; margin:0 0 14px;
+    border-bottom:1.5px solid #bdbaa9; padding-bottom:9px}
+  .appendix p{margin:0 0 7px}
+  #chrome,#hint{display:none}
+  *{-webkit-print-color-adjust:exact; print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<div id="fitter"><div id="stage">
+
+<!-- ============ 1 / COVER + COMPANY PURPOSE — archetype A, mirrored by slide 21 ======= -->
+<section class="slide light on" aria-label="Cover">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">December 2026</div><div class="hdr-rule"></div>
+
+    <div class="hero abs" style="left:81px; top:252px; width:1010px; white-space:nowrap;">Gotong.</div>
+    <!-- The thesis. It drives the cover, the solution slide and the close. Hard-broken
+         so no line orphans; it IS the company purpose, so the old purpose paragraph is
+         gone rather than repeated underneath it. -->
+    <div class="subtitle abs" style="left:81px; top:430px; width:1010px;">AIC knows who she is.<br>Nobody knows how<br>she is today.</div>
+
+    <div class="lbl20 abs" style="left:81px; top:698px; width:1150px; opacity:.72;">[TEAM NAME] &middot; Nanyang Polytechnic &middot; NYP &times; Alibaba Cloud Hackathon</div>
+  </div>
+</section>
+
+<!-- ============ 2 / PROBLEM — the spiral. Archetype D, tall portrait mirror ========== -->
+<section class="slide dark" aria-label="Problem — the spiral">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Problem &middot; 02</div><div class="hdr-rule"></div>
+
+    <div class="photo" style="left:81px; top:158px; width:519px; height:700px;">
+      <img src="photos/01-woman-alone-lamplight.jpg" alt="An older woman sitting alone on the edge of her bed at night, lit by one lamp.">
+    </div>
+
+    <div class="claim abs" style="left:843px; top:158px; width:516px;">The flat is why she won&rsquo;t open the door.</div>
+    <div class="body abs" style="left:843px; top:400px; width:516px;">The worse it gets, the more ashamed she is. The less likely she is to let anyone in. So it gets worse.</div>
+    <div class="body abs" style="left:843px; top:590px; width:516px;">She is not waiting for help. She is hiding.</div>
+  </div>
+</section>
+
+<!-- ============ 3 / PROBLEM — the coordination failure. Archetype G metric panel ====== -->
+<section class="slide light" aria-label="Problem — coordination failure">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Problem &middot; 03</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">The help existed. Nobody joined the dots.</div>
+    <div class="body abs" style="left:81px; top:430px; width:519px;">A neighbour noticed. A call went unanswered. A volunteer wrote a note. Each fragment sat with someone who had no channel.</div>
+
+    <div class="photo" style="left:81px; top:620px; width:519px; height:270px;">
+      <img src="photos/17-two-women-colourful-window.jpg" alt="Two older women leaning out of a bright window together, both smiling.">
+    </div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:534px;">
+      <div class="hair" style="left:0; top:265px; width:510px;"></div>
+      <div class="metric abs" style="left:28px; top:28px;">230+</div>
+      <div class="body abs" style="left:28px; top:134px; width:452px;">centres. Each holds a fragment. None holds the whole.</div>
+      <div class="metric abs" style="left:28px; top:294px;">90</div>
+      <div class="body abs" style="left:28px; top:400px; width:452px;">days, typically, between one assessment and the next. Nobody watches the gap.</div>
+    </div>
+
+    <div class="notes">Centre count: MOH, March 2026. The ninety days is the common quarterly review interval, not a published figure &mdash; our estimate of the gap, and the first thing we would check with a real centre.</div>
+  </div>
+</section>
+
+<!-- ============ 4 / SOLUTION — five verbs. Archetype F numbered stack ================= -->
+<section class="slide dark" aria-label="Solution">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Solution &middot; 04</div><div class="hdr-rule"></div>
+
+    <!-- FAULT FIX (b): the left column used to be a 90pt label, a large empty gap and an
+         orphaned 18pt paragraph. The claim is now the title and the prose is halved. -->
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">Nobody knows how she is today.</div>
+    <div class="body abs" style="left:81px; top:400px; width:519px;">She is enrolled, assessed and in the records. The next time anyone looks is in July.</div>
+    <div class="body abs" style="left:81px; top:590px; width:519px;">We watch the ninety days in between.</div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:571px;">
+      <div class="hair" style="left:0; top:111px; width:510px;"></div>
+      <div class="hair" style="left:0; top:225px; width:510px;"></div>
+      <div class="hair" style="left:0; top:339px; width:510px;"></div>
+      <div class="hair" style="left:0; top:453px; width:510px;"></div>
+
+      <div class="verb abs"  style="left:74px; top:26px;">Notice</div>
+      <div class="gloss abs" style="left:74px; top:72px; width:408px;">who is sliding</div>
+      <div class="verb abs"  style="left:74px; top:140px;">Ask</div>
+      <div class="gloss abs" style="left:74px; top:186px; width:408px;">her first, in her language</div>
+      <div class="verb abs"  style="left:74px; top:254px;">Rank</div>
+      <div class="gloss abs" style="left:74px; top:300px; width:408px;">today, this month, and why</div>
+      <div class="verb abs"  style="left:74px; top:368px;">Match</div>
+      <div class="gloss abs" style="left:74px; top:414px; width:408px;">only who serves her block</div>
+      <div class="verb abs"  style="left:74px; top:482px;">Finish</div>
+      <div class="gloss abs" style="left:74px; top:528px; width:408px;">confirm someone turned up</div>
+    </div>
+
+    <!-- DEVIATION 7 WITHDRAWN. A connector with blue nodes was built here and removed:
+         blue appears only on card tabs in the source, archetype F has no tabs, and nodes
+         mid-column turn the blue square into a waypoint instead of terminal punctuation.
+         The numerals carry the sequence, which is why the source needs no connector. -->
+    <div class="badge" style="left:794px; top:167px;">1</div>
+    <div class="badge" style="left:794px; top:281px;">2</div>
+    <div class="badge" style="left:794px; top:395px;">3</div>
+    <div class="badge" style="left:794px; top:509px;">4</div>
+    <div class="badge" style="left:794px; top:623px;">5</div>
+  </div>
+</section>
+
+<!-- ============ 5 / STORY 1 — who she actually is. 3-up photo row ===================== -->
+<section class="slide light" aria-label="Story — she is not fragile">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Mdm Tan &middot; 05</div><div class="hdr-rule"></div>
+
+    <div class="title90 abs" style="left:81px; top:158px; width:900px;">She is not fragile.</div>
+    <div class="body abs" style="left:81px; top:336px; width:760px;">Meet Mdm Tan, 78. She is the person we are building for &mdash; not a patient, and not a case number.</div>
+
+    <div class="photo" style="left:81px;  top:443px; width:415px; height:286px;"><img src="photos/09-woman-sunglasses-pout.jpg" alt="An older woman in white cat-eye sunglasses lowering them to pout at the camera."></div>
+    <div class="photo" style="left:521px; top:443px; width:415px; height:286px;"><img src="photos/10-woman-bold-retro-outfit.jpg" alt="An older woman in a 1980s shell suit and bucket hat, arms folded."></div>
+    <div class="photo" style="left:961px; top:443px; width:415px; height:286px;"><img src="photos/11-man-playful-pose-suit.jpg" alt="An older man in a suit grinning with both hands flapped out beside his ears."></div>
+  </div>
+</section>
+
+<!-- ============ 6 / STORY 2 — no day looks different ================================== -->
+<section class="slide dark" aria-label="Story — no day looks different">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Mdm Tan &middot; 06</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:519px;">Then no day looks different.</div>
+    <div class="body abs" style="left:81px; top:340px; width:519px;">Months pass. Every day looks like the one before. No morning is obviously the one to act on.</div>
+    <div class="body abs" style="left:81px; top:580px; width:519px;">Nobody wakes up in that flat.</div>
+
+    <div class="photo" style="left:843px; top:158px; width:519px; height:700px;">
+      <img src="photos/14-hdb-block-singapore.jpg" alt="A Singapore HDB block facade with repeating windows, aircon units and laundry.">
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7 / STORY 3 — the signals sit apart. 3-up with captions beneath ======= -->
+<section class="slide light" aria-label="Story — the signals sit apart">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Mdm Tan &middot; 07</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:519px;">The signals exist. They sit apart.</div>
+    <div class="body abs" style="left:843px; top:158px; width:516px;">Three facts. Three organisations. Three weeks. Not one of them is alarming on its own.</div>
+
+    <div class="photo" style="left:81px;  top:420px; width:415px; height:190px;"><img src="photos/08-seniors-chair-exercise-class.jpg" alt="A seated exercise class for older adults at a community centre."></div>
+    <div class="pcap abs" style="left:81px;  top:632px; width:415px;">She stops coming to the centre.</div>
+
+    <div class="photo" style="left:521px; top:420px; width:415px; height:190px;"><img src="photos/03-woman-phone-kitchen-table.jpg" alt="An older woman at her kitchen table holding a smartphone."></div>
+    <div class="pcap abs" style="left:521px; top:632px; width:415px;">A message goes unanswered.</div>
+
+    <div class="photo" style="left:961px; top:420px; width:415px; height:190px;"><img src="photos/15-man-opening-envelope.jpg" alt="An older man at a table opening a letter."></div>
+    <div class="pcap abs" style="left:961px; top:632px; width:398px;">A note is written, and filed.</div>
+  </div>
+</section>
+
+<!-- ============ 8 / STORY 4 — we ask her; the gate fires. CHART 1 ===================== -->
+<section class="slide dark" aria-label="Story — we ask her first">
+  <div class="blob blob-tl"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Mdm Tan &middot; 08</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:519px;">We ask her first. She says she&rsquo;s fine.</div>
+    <div class="body abs" style="left:81px; top:400px; width:519px;">She may say no, and the refusal is recorded. After a no, the bar for contact goes up, not down.</div>
+    <div class="body abs" style="left:81px; top:590px; width:519px;">Climbing past a no needs three things at once.</div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:534px;">
+      <svg class="chart" viewBox="0 0 460 480" style="position:absolute; left:28px; top:24px; width:460px; height:480px;">
+        <!-- legend above the plot, horizontal, colour-dot + label -->
+        <circle cx="8" cy="18" r="6" fill="#65AAC2"/>
+        <text class="lgd" x="24" y="26" fill="#FFFFFF">how bad</text>
+        <circle cx="210" cy="18" r="6" fill="#869A69"/>
+        <text class="lgd" x="226" y="26" fill="#FFFFFF">how sure</text>
+
+        <!-- horizontal gridlines only, 0.275pt on dark. No axis lines, no bounding box. -->
+        <g stroke="#FFFFFF" stroke-opacity=".35" stroke-width="0.275">
+          <line x1="70" y1="90"  x2="440" y2="90"/>
+          <line x1="70" y1="145" x2="440" y2="145"/>
+          <line x1="70" y1="200" x2="440" y2="200"/>
+          <line x1="70" y1="255" x2="440" y2="255"/>
+          <line x1="70" y1="310" x2="440" y2="310"/>
+        </g>
+        <g class="tick" fill="#FFFFFF" fill-opacity=".7" text-anchor="end">
+          <text x="58" y="98">high</text>
+          <text x="58" y="318">low</text>
+        </g>
+
+        <!-- 2.8pt smoothed splines, 10pt round dot markers at every point -->
+        <path d="M70,300 C140,295 170,268 200,250 C240,228 280,185 310,160 C360,130 400,112 440,100"
+              fill="none" stroke="#65AAC2" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M70,306 C140,303 170,292 200,285 C240,275 280,235 310,200 C360,172 410,150 440,140"
+              fill="none" stroke="#869A69" stroke-width="2.8" stroke-linecap="round"/>
+        <g fill="#65AAC2"><circle cx="70" cy="300" r="5"/><circle cx="200" cy="250" r="5"/><circle cx="310" cy="160" r="5"/><circle cx="440" cy="100" r="5"/></g>
+        <g fill="#869A69"><circle cx="70" cy="306" r="5"/><circle cx="200" cy="285" r="5"/><circle cx="310" cy="200" r="5"/><circle cx="440" cy="140" r="5"/></g>
+
+        <g class="tick" fill="#FFFFFF" fill-opacity=".7">
+          <text x="70"  y="362">day 1</text>
+          <text x="440" y="362" text-anchor="end">day 24</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="notes">Illustrative, not observed data &mdash; no pilot has run. The beats: day 6 we ask her; day 9 she says she&rsquo;s fine and the channel closes; day 18 a second, independent signal; day 21 the coordinator signs off and the gate fires. All three conditions must hold before we climb past her no &mdash; deterioration continuing over a set number of days, a second independent signal type, and a coordinator&rsquo;s sign-off.</div>
+  </div>
+</section>
+
+<!-- ============ 9 / STORY 5 — the refusal contained the need ========================== -->
+<section class="slide light" aria-label="Story — the refusal contained the need">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Mdm Tan &middot; 09</div><div class="hdr-rule"></div>
+
+    <div class="photo" style="left:81px; top:158px; width:519px; height:700px;">
+      <img src="photos/05-man-walking-traditional-street.jpg" alt="An older man walking alone down a traditional shophouse street.">
+    </div>
+
+    <div class="claim abs" style="left:843px; top:158px; width:516px;">Her refusal contained the need.</div>
+
+    <div class="card" style="left:843px; top:366px; width:516px; height:160px;">
+      <div class="body abs" style="left:28px; top:30px; width:452px;">&ldquo;My knee hurts. I won&rsquo;t take the stairs.&rdquo;</div>
+    </div>
+
+    <div class="body abs" style="left:843px; top:566px; width:516px;">A welfare visit becomes a physiotherapy referral. One word from her, and we arrange it.</div>
+  </div>
+</section>
+
+<!-- ============ 10 / STORY 6 — someone turned up ====================================== -->
+<section class="slide light" aria-label="Story — someone turned up">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Mdm Tan &middot; 10</div><div class="hdr-rule"></div>
+
+    <div class="title90 abs" style="left:81px; top:158px; width:600px;">Someone turned up.</div>
+    <div class="body abs" style="left:81px; top:400px; width:519px;">The organisation went quiet. The agent chased it. A physiotherapist was at her door.</div>
+    <div class="body abs" style="left:81px; top:600px; width:519px;">Most systems would have stopped at the alert.</div>
+
+    <div class="photo" style="left:843px; top:158px; width:519px; height:700px;">
+      <img src="photos/16-woman-smiling-front-door.jpg" alt="An older woman standing in her open front doorway, smiling at whoever has arrived.">
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 / WHY NOW — CHART 2, centre growth ================================= -->
+<section class="slide dark" aria-label="Why now">
+  <div class="blob blob-tl"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Why now &middot; 11</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:519px;">The sector doubled. The law caught up.</div>
+    <div class="body abs" style="left:81px; top:400px; width:519px;">119 centres in 2023. Over 230 by March 2026. The Health Information Act now permits sharing for community outreach.</div>
+    <div class="body abs" style="left:81px; top:620px; width:519px;">And AI finally speaks her language.</div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:502px;">
+      <svg class="chart" viewBox="0 0 460 440" style="position:absolute; left:28px; top:26px; width:460px; height:440px;">
+        <circle cx="8" cy="18" r="6" fill="#869A69"/>
+        <text class="lgd" x="24" y="26" fill="#FFFFFF">Active Ageing Centres</text>
+
+        <g stroke="#FFFFFF" stroke-opacity=".35" stroke-width="0.275">
+          <line x1="78" y1="90"  x2="440" y2="90"/>
+          <line x1="78" y1="160" x2="440" y2="160"/>
+          <line x1="78" y1="230" x2="440" y2="230"/>
+          <line x1="78" y1="300" x2="440" y2="300"/>
+        </g>
+        <g class="tick" fill="#FFFFFF" fill-opacity=".7" text-anchor="end">
+          <text x="66" y="98">250</text>
+          <text x="66" y="168">200</text>
+          <text x="66" y="238">150</text>
+          <text x="66" y="308">100</text>
+        </g>
+
+        <path d="M110,273 C180,273 240,150 290,128 C340,122 390,119 420,118" fill="none" stroke="#869A69" stroke-width="2.8" stroke-linecap="round"/>
+        <g fill="#869A69"><circle cx="110" cy="273" r="5"/><circle cx="290" cy="128" r="5"/><circle cx="420" cy="118" r="5"/></g>
+        <g fill="#FFFFFF" font-family="'Poppins',sans-serif" font-weight="700" font-size="30">
+          <text x="110" y="248" text-anchor="middle">119</text>
+          <text x="282" y="106" text-anchor="middle">223</text>
+          <text x="436" y="96" text-anchor="end">230+</text>
+        </g>
+        <g class="tick" fill="#FFFFFF" fill-opacity=".7">
+          <text x="110" y="352" text-anchor="middle">2023</text>
+          <text x="440" y="352" text-anchor="end">Mar 2026</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="notes">Three published points; the line between them is drawn, not measured. Centre counts: 119 (2023) and 223 (April 2025) from the Annals of the Academy of Medicine Singapore, AAC 2.0 paper; over 230 (March 2026) from MOH. Act: Singapore Statutes Online and MOH (healthinfo.gov.sg), enacted 3 February 2026. AIC already shares data with community care providers.</div>
+  </div>
+</section>
+
+<!-- ============ 12 / MARKET POTENTIAL — metric panel + stat pills ===================== -->
+<section class="slide light" aria-label="Market potential">
+  <!-- DEVIATION 3: one corner only on this data slide -->
+  <div class="blob blob-tl"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Market &middot; 12</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">One public number. Three estimates.</div>
+
+    <div class="spill fill" style="left:81px; top:400px;"><span class="fig">230+</span><span class="slab">aac centres, march 2026</span></div>
+    <div class="spill out"  style="left:81px; top:478px;"><span class="fig">1,000</span><span class="slab">seniors per centre, estimate</span></div>
+    <div class="spill fill" style="left:81px; top:556px;"><span class="fig">S$3&ndash;6</span><span class="slab">per senior / month, est.</span></div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:534px;">
+      <div class="hair" style="left:0; top:265px; width:510px;"></div>
+      <div class="metric abs" style="left:28px; top:28px;">S$12 M</div>
+      <div class="body abs" style="left:28px; top:134px; width:452px;">a year if all 230 adopted at our midpoint. Illustrative.</div>
+      <div class="metric abs" style="left:28px; top:294px;">S$1.0 M</div>
+      <div class="body abs" style="left:28px; top:400px; width:452px;">a year from one operator of eighteen centres. The beachhead.</div>
+    </div>
+
+    <div class="notes">Over 230 centres: MOH, March 2026. Per-operator counts are on the customer slide. Seniors per centre and price per senior are our estimates. This is 230 &times; an assumption &times; an assumption, not a TAM.</div>
+  </div>
+</section>
+
+<!-- ============ 13 / THE ONLY COMPARISON THAT MATTERS — AIC, direct ================
+     The old table scored us against pendants, alarm products and WhatsApp groups.
+     Removed: nobody in the room is choosing between those, and beating a group chat
+     flatters us. This is the real reference point, and we lose most of the rows. -->
+<section class="slide light" aria-label="Compared with AIC">
+  <!-- DEVIATION 3: no blob at all behind the table -->
+  <div class="grain" style="opacity:.09"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Compared &middot; 13</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:1278px;">We lose four rows and win two.</div>
+    <div class="body abs" style="left:81px; top:246px; width:1278px;">The two we win decide whether she is found in March or in September.</div>
+
+    <div class="tbl" style="top:330px; height:356px;">
+      <div class="colfill" style="left:886px; top:-14px; width:392px; height:384px;"></div>
+
+      <div class="chd" style="left:0;   top:4px; width:390px;">&nbsp;</div>
+      <div class="chd" style="left:420px;top:4px; width:460px;">AIC today</div>
+      <div class="chd ours" style="left:900px;top:4px; width:370px;">Us</div>
+
+      <div class="rrule" style="top:56px;"></div>
+      <div class="rrule" style="top:106px;"></div>
+      <div class="rrule" style="top:156px;"></div>
+      <div class="rrule" style="top:206px;"></div>
+      <div class="rrule" style="top:256px;"></div>
+      <div class="rrule" style="top:306px;"></div>
+      <div class="rrule" style="top:356px;"></div>
+
+      <div class="cell" style="left:0;   top:67px; width:390px;">Knows who she is</div>
+      <div class="cell" style="left:420px;top:67px; width:460px;">Yes &mdash; BRIGHT, interRAI, CCPS</div>
+      <div class="cell ours" style="left:900px;top:67px; width:370px;">No. We read their record</div>
+
+      <div class="cell" style="left:0;   top:117px; width:390px;">Assesses what she needs</div>
+      <div class="cell" style="left:420px;top:117px; width:460px;">Yes &mdash; interRAI, by a professional</div>
+      <div class="cell ours" style="left:900px;top:117px; width:370px;">No</div>
+
+      <div class="cell" style="left:0;   top:167px; width:390px;">Routes a referral</div>
+      <div class="cell" style="left:420px;top:167px; width:460px;">Yes &mdash; BRIGHT, live since Jan 2025</div>
+      <div class="cell ours" style="left:900px;top:167px; width:370px;">We feed it</div>
+
+      <div class="cell" style="left:0;   top:217px; width:390px;">Shared care plan</div>
+      <div class="cell" style="left:420px;top:217px; width:460px;">Yes &mdash; CCPS</div>
+      <div class="cell ours" style="left:900px;top:217px; width:370px;">No</div>
+
+      <div class="cell" style="left:0;   top:267px; width:390px;">Sees the weeks between visits</div>
+      <div class="cell" style="left:420px;top:267px; width:460px;">No &mdash; every system is event-based</div>
+      <div class="cell ours" style="left:900px;top:267px; width:370px;">Yes</div>
+
+      <div class="cell" style="left:0;   top:317px; width:390px;">Confirms somebody turned up</div>
+      <div class="cell" style="left:420px;top:317px; width:460px;">Not described in anything published</div>
+      <div class="cell ours" style="left:900px;top:317px; width:370px;">Yes &mdash; 4h / 12h / 7d chasers</div>
+
+    </div>
+
+    <div class="notes">A table where the challenger wins every row is a table nobody believes. <b>AIC already runs the coordination layer and runs it well:</b> BRIGHT for referrals and case assignment, live since January 2025; interRAI as the common assessment; CCPS as one shared care plan across providers. We do none of those and do not propose to. <b>The last row says &ldquo;not described in anything published&rdquo; deliberately</b> &mdash; that is a claim about the literature, not about AIC&rsquo;s capability, and the distinction matters if a judge from the sector is listening. <b>The two rows we win are the temporal ones.</b> Everything in the national stack is event-based: an assessment, a referral, a care plan with review points. Each captures her state at a discrete moment when a professional is present and looking. Nothing observes the ninety days in between, and that is the gap we fill. <b>What we removed and why:</b> the old slide scored us against pendant alarms, case-management software and a WhatsApp group. Nobody in the room is choosing between those, and beating a group chat flatters us.</div>
+  </div>
+</section>
+
+
+<!-- ============ 14 / COMPETITION — the AIC question, held open honestly ============== -->
+<section class="slide dark" aria-label="Competition — what AIC is building">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Alternatives &middot; 14</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">AIC coordinates episodes. We watch the gap.</div>
+    <div class="body abs" style="left:81px; top:470px; width:519px;">They see her when somebody is with her. We see the ninety days nobody is.</div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:182px;">
+      <div class="ch abs" style="left:28px; top:22px;">What they run, live</div>
+      <div class="cardbody abs" style="left:28px; top:70px; width:452px;">BRIGHT for referrals. interRAI for assessment. CCPS for care plans.</div>
+    </div>
+    <div class="box" style="left:843px; top:358px; width:516px; height:182px;">
+      <div class="ch abs" style="left:28px; top:22px;">What differs</div>
+      <div class="cardbody abs" style="left:28px; top:70px; width:452px;">Sensors in her home, and a channel that talks to her.</div>
+    </div>
+    <div class="box" style="left:843px; top:558px; width:516px; height:171px;">
+      <div class="ch abs" style="left:28px; top:22px;">The risk, named</div>
+      <div class="cardbody abs" style="left:28px; top:70px; width:452px;">From 2027 they may get risk flags to prioritise outreach.</div>
+    </div>
+
+    <div class="notes">AIC already runs the coordination layer and runs it well. What is not described in anything published is automated detection and triage &mdash; deciding who needs attention before a human has opened a case. Under the Health Information Act, from early 2027 healthcare clusters may pass AIC a vulnerable senior&rsquo;s contact details and broad risk flags so AIC can prioritise outreach; nothing published says whether that extends into continuous monitoring. Our channel works because it comes from her own centre, not a national agency. This is our position, not an agreement &mdash; no conversation with AIC has taken place.</div>
+  </div>
+</section>
+
+<!-- ============ 15 / PRODUCT — archetype C, statement-plus-media ====================== -->
+<section class="slide dark" aria-label="Product">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Product &middot; 15</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:640px;">Nothing for her to install.</div>
+    <div class="body abs" style="left:81px; top:300px; width:519px;">Nothing to charge, wear or learn. One twenty-minute visit, once.</div>
+
+    <div class="body abs" style="left:864px; top:158px; width:436px;">A WhatsApp message for her. An app for her daughter. No account for partners.</div>
+
+    <!-- wide banner photo, full width, bleeding past the bottom edge -->
+    <div class="photo" style="left:81px; top:440px; width:1278px; height:430px;">
+      <img src="photos/07-care-worker-headset-desk.jpg" alt="A woman in a headset working at a desk, side view.">
+    </div>
+
+    <!-- cream card overlapping the photo's top-right corner, 3pt white stroke -->
+    <div class="abs" style="left:889px; top:360px; width:470px; height:369px; background:#E7E5D7; border:3px solid #FFFFFF; border-radius:28px; color:#222223;">
+      <div class="ch abs" style="left:28px; top:24px;">The two sensors</div>
+      <div class="cardbody abs" style="left:28px; top:76px; width:414px;">One on the front door, with temperature and humidity. One on the toilet door, which she uses several times a day. Both run years on a coin cell. No camera. No microphone.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16 / THE SENSORS — archetype E, 3-up card row =======================
+     What is in the flat, where it goes and why each part was chosen. Agrees with the
+     cost slide: two battery nodes per household, the third is optional and mains. -->
+<section class="slide dark" aria-label="The sensors">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Product &middot; 16</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">Two doors tell you most of it.</div>
+
+    <div class="body abs" style="left:843px; top:158px; width:516px;">The toilet beats the fridge: used far more regularly.</div>
+    <div class="body abs" style="left:843px; top:276px; width:516px;">Temperature chip: S$0.56, not S$1.98. At 32&deg;C the gap is irrelevant.</div>
+
+    <div class="card" style="left:81px; top:443px; width:415px; height:237px;">
+      <div class="cardbody abs" style="left:28px; top:58px; width:359px;">Magnet contact, plus temperature and humidity. Did she go out?</div>
+    </div>
+    <div class="pill" style="left:109px; top:411px; width:320px;"><span class="pl">Front door</span><span class="bsq"></span></div>
+
+    <div class="card" style="left:521px; top:443px; width:415px; height:237px;">
+      <div class="cardbody abs" style="left:28px; top:58px; width:359px;">Magnet contact. Is she up and moving about?</div>
+    </div>
+    <div class="pill" style="left:549px; top:411px; width:320px;"><span class="pl">Toilet door</span><span class="bsq"></span></div>
+
+    <div class="card" style="left:961px; top:443px; width:415px; height:237px;">
+      <div class="cardbody abs" style="left:28px; top:58px; width:359px;">Optional, mains powered. Somebody has stopped moving. Not fall detection.</div>
+    </div>
+    <div class="pill" style="left:989px; top:411px; width:320px;"><span class="pl">Living area</span><span class="bsq"></span></div>
+
+    <div class="lbl20 abs" style="left:81px; top:696px; width:1278px; opacity:.72;">Sources: lcsc.com &middot; imda.gov.sg</div>
+
+    <div class="notes"><b>Node A, front door:</b> DRV5032 Hall sensor plus magnet, and an AHT20 temperature/humidity chip. <b>Node B, toilet door:</b> Hall sensor plus magnet. <b>Node C, living area:</b> optional and mains-powered, an HLK-LD2410C class presence module, offered only where a concern is already established &mdash; it detects that somebody has stopped moving, and <b>it is not fall detection.</b> Part-by-part reasoning, the alternatives considered and what we deliberately left out are on the appendix page that follows this slide in print. Full costing is on the hardware slide.</div>
+  </div>
+</section>
+
+<!-- ============ APPENDIX (print only, not a slide) — sensors =========================
+     Prints as its own page after slide 16. Hidden on screen, not counted by the deck
+     navigation. -->
+<section class="appendix" aria-label="Appendix — the sensors">
+  <div class="apx-title">Appendix &mdash; the sensors</div>
+  <div class="apx-sub">Supporting detail for slide 16. Why each part, against the alternative we did not pick.</div>
+
+  <p><b>Node A &mdash; front door.</b> A DRV5032 Hall sensor and a magnet: did she go out today. An AHT20 temperature and humidity chip: is the flat dangerously hot, or persistently damp.</p>
+
+  <p><b>Node B &mdash; toilet door.</b> Hall sensor and magnet: is she up and moving about. <b>Why the toilet replaced the fridge:</b> people use the toilet several times a day with far more regularity than they open a fridge, so it is a stronger daily-living signal.</p>
+
+  <p><b>Node C &mdash; optional, mains powered.</b> An HLK-LD2410C class mmWave presence module: somebody is in the room and has stopped moving. Offered only where a concern is already established. <b>It is not fall detection and must never be called that.</b> Cheap radar gives presence and movement; real fall detection needs a dedicated module (Seeed MR60FDA2 class, S$25&ndash;35) and is less reliable in practice than the marketing implies. What this node does close is a genuine blind spot: a motion sensor seeing no motion cannot tell sleeping from unconscious.</p>
+
+  <p><b>AHT20 over Sensirion SHT40.</b> AHT20 is &plusmn;2%RH and &plusmn;0.3&deg;C at S$0.56; genuine SHT40 is &plusmn;1.8%RH and &plusmn;0.2&deg;C at S$1.98 &mdash; three and a half times the price. We are detecting a flat above roughly 32&ndash;35&deg;C or 70&ndash;80%RH, where a 0.1&deg;C difference is meaningless. What actually shifts the reading by 1&ndash;3&deg;C is self-heating inside the box and where it is mounted on the wall, which swamps the sensor specification entirely. <b>Honest reservation:</b> Aosong publishes less long-term drift data than Sensirion.</p>
+
+  <p><b>DRV5032 Hall over a reed switch.</b> At citable prices the Hall wins by about three times: S$0.26 against S$0.73 for the cheapest reed on element14. A bare glass reed from the Chinese supply chain is genuinely cheaper, but no public volume price page exists for one, so the Hall is the defensible figure. The Hall draws about 0.5&ndash;1 &micro;A continuously where a reed draws zero, and the battery budget shows that does not matter.</p>
+
+  <p><b>PY32F002 over STM8L051.</b> S$0.16 against S$1.10 at 100 units &mdash; roughly seven times cheaper for the same job. <b>VG4455 over SYN115:</b> SYN115 is not stocked by LCSC; VG4455 is the same architecture, with integrated PLL and amplifier and no crystal or resonator needed.</p>
+
+  <p><b>CR2032 over two AA lithium cells.</b> The energy budget per node is about 27 mAh a year and a CR2032 holds 220 mAh. That gives <b>roughly eight years nominal</b>; <b>four to six years once derated, which is the calculation</b>; and <b>three to five years, which is what we claim</b> &mdash; deliberately lower than the calculation, because nothing has been built or measured and the four-to-six figure assumes the voltage-droop problem is already solved. <b>A figure that can be raised after testing is worth more than one that has to be walked back.</b> Quote the calculation inside the team; quote three to five anywhere else. Two AAs remove all doubt, but the holder alone is S$1&ndash;2 and the cells several dollars &mdash; two AAs break the S$10 budget on their own. <b>The engineering condition:</b> the radio pulls 17 mA while transmitting and a coin cell's internal resistance causes voltage droop, so the design needs a reservoir capacitor and must be bench-tested against an aged cell, not a fresh one.</p>
+
+  <p><b>Deliberately excluded.</b> No camera and no microphone &mdash; dignity, and both are continuous-power devices. No wearable: it has to be worn and charged, and non-wear is ambiguous. No gas, VOC or particulate sensors: a gas sensor needs a heated element and a particulate sensor needs a fan, both milliamps continuously and mains only, which is why air quality on a battery does not work. The ambient light sensor was dropped from the costed design, and the old claim that a dark flat at night indicates a power cut was removed with it, because it was no longer true.</p>
+
+  <p><b>Sources.</b> lcsc.com/product-detail/C49424671.html &middot; C20539413.html &middot; C2757850.html &middot; lcsc.com/search?q=DRV5032 &middot; C2902340.html. Power, radio and prototype detail on the next page.</p>
+</section>
+
+<!-- ============ APPENDIX (print only) — power and radio ============================== -->
+<section class="appendix" aria-label="Appendix — power and radio">
+  <div class="apx-title">Appendix &mdash; power and radio</div>
+  <div class="apx-sub">Supporting detail for slide 16. Every figure here is calculated, not measured; bench testing against an aged cell is still required.</div>
+
+  <p><b>The rule that governs battery life.</b> A sensor either draws nothing until something happens &mdash; a contact closes and wakes the chip &mdash; or can be read at intervals and slept. Those last years. Anything that must sense continuously lasts months. <b>Quiescent current dominates and transmission is a rounding error:</b> sleeping costs roughly 25&ndash;30 mAh a year (Hall sensor ~11, MCU deep sleep ~9&ndash;17, temp/humidity ~2), while one transmission &mdash; about 180 ms of airtime, three blind repeats at 17 mA &mdash; costs about 0.001 mAh. An earlier line here claimed the radio outweighed the sensor at two messages a day; that does not survive re-derivation and is <b>withdrawn</b>.</p>
+
+  <p><b>Hourly batching, and liveness is free.</b> A node counts events locally and sends a small summary packet <b>once an hour</b> whatever happens: usually 0&ndash;2 door events, one temperature and humidity reading, the loaded battery voltage, the current door state and a sequence number &mdash; roughly 15&ndash;30 bytes. Hourly costs about 9 mAh a year on top of the sleeping budget, taking nominal life from roughly eight years to six. <b>The three-to-five-year claim holds comfortably and does not change.</b> That fixed schedule is also the heartbeat: a node reporting &ldquo;nothing happened&rdquo; is alive and seeing real stillness, while a node that stops reporting is broken &mdash; and the battery voltage and door state in the same packet are what catch a magnet that has fallen off. An earlier figure of ~95 mAh a year for per-event sending is <b>withdrawn</b>: reaching it would need about eight seconds of airtime per event, which is absurd for a few tens of bytes. <b>All of this is calculated, not measured</b> &mdash; airtime depends on a packet size and data rate neither of which is final, and the quiescent figures are datasheet-typical. Bench measurement against an aged cell is required before any of it is quoted as fact. The structural conclusion is robust; the specific years are not.</p>
+
+  <p><b>Frequent events batch; rare events go at once.</b> A toilet door opens perhaps 7&ndash;14 times a day, so those ride in the hourly packet. Something that fires roughly never costs nothing to send immediately. <b>That means some timers run in the node, not the cloud.</b> The worked case: the toilet door opens, then no door opens anywhere in the flat for 45 minutes. If the cloud had to notice, it would not see the door event for up to an hour &mdash; so the node counts the 45 minutes itself and transmits the moment the rule trips. This is a <b>node-local rule</b>. It is not fall detection and is never described as such.</p>
+
+  <p><b>The radio is transmit-only.</b> The VG4455 is a transmitter, not a transceiver, so a node cannot be acknowledged and cannot retry on demand. Each message is sent more than once with random spacing between the repeats &mdash; the standard approach for transmit-only devices on a shared band. Anything in this deck that implies a two-way link at the node is wrong.</p>
+
+  <p><b>For the hackathon prototype, do not build from components.</b> Prototype quantities cost roughly double the volume figure. Finished Zigbee or 433 MHz sensors are S$4&ndash;10 each, a temperature/humidity sensor S$8&ndash;14 and a gateway S$20&ndash;40, from Shopee, Lazada or Sim Lim &mdash; roughly S$16&ndash;34 per home, working the afternoon it arrives, with no soldering or firmware. The custom bill of materials is the scale story; the prototype only has to work on stage.</p>
+
+  <p><b>Sources.</b> lcsc.com/product-detail/C49424671.html &middot; C20539413.html &middot; C2757850.html &middot; lcsc.com/search?q=DRV5032 &middot; C2902340.html &middot; cart.jlcpcb.com/quote &middot; sg.element14.com &middot; imda.gov.sg &mdash; imdatssrd.pdf.</p>
+</section>
+
+<!-- ============ 17 / ARCHITECTURE — the path a signal takes. Archetype F ============
+     The spine of the design. Numerals carry the sequence; the source style has no
+     connector or arrow vocabulary and none is invented here. -->
+<section class="slide light" aria-label="Architecture — the path a signal takes">
+  <div class="blob blob-tl"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Architecture &middot; 17</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">A minute to stored. Five hours to decided.</div>
+    <div class="body abs" style="left:81px; top:420px; width:519px;">The gap is deliberate. A three-week decline does not need a ninety-second decision loop.</div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:571px;">
+      <div class="hair" style="left:0; top:111px; width:510px;"></div>
+      <div class="hair" style="left:0; top:225px; width:510px;"></div>
+      <div class="hair" style="left:0; top:339px; width:510px;"></div>
+      <div class="hair" style="left:0; top:453px; width:510px;"></div>
+
+      <div class="verb abs"  style="left:74px; top:26px;">03:12 Door opens</div>
+      <div class="gloss abs" style="left:74px; top:72px; width:408px;">the magnet leaves, the chip wakes</div>
+      <div class="verb abs"  style="left:74px; top:140px;">The node sends</div>
+      <div class="gloss abs" style="left:74px; top:186px; width:408px;">tens of bytes, sent three times</div>
+      <div class="verb abs"  style="left:74px; top:254px;">Gateway stamps</div>
+      <div class="gloss abs" style="left:74px; top:300px; width:408px;">repeats dropped, flashed &mdash; durable</div>
+      <div class="verb abs"  style="left:74px; top:368px;">The cloud stores</div>
+      <div class="gloss abs" style="left:74px; top:414px; width:408px;">MQTT over TLS. It judges nothing.</div>
+      <div class="verb abs"  style="left:74px; top:482px;">03:30 Scored</div>
+      <div class="gloss abs" style="left:74px; top:528px; width:408px;">ranked list on a desk by 08:30</div>
+    </div>
+
+    <div class="badge" style="left:794px; top:167px;">1</div>
+    <div class="badge" style="left:794px; top:281px;">2</div>
+    <div class="badge" style="left:794px; top:395px;">3</div>
+    <div class="badge" style="left:794px; top:509px;">4</div>
+    <div class="badge" style="left:794px; top:623px;">5</div>
+
+    <div class="notes">The node has <b>no clock and no internet.</b> It transmits blind, three times with random gaps, because the radio is transmit-only. The gateway stamps the event from its own NTP clock and appends it to flash &mdash; <b>durable even with the internet gone.</b> The ingest function judges nothing, so a day can be replayed and give the same answer. Full path, timings and the tripwire list are on the architecture appendix pages.</div>
+  </div>
+</section>
+
+<!-- ============ 18 / ARCHITECTURE — the cloud diagram ==============================
+     DEVIATION 8 (necessary, declared): the source style has no connector, arrow or
+     diagram vocabulary at all. A cloud architecture diagram cannot exist without
+     connectors, and the rubric awards 20 marks for one. Built from the style's own
+     parts — 3pt rounded panels, 1.5pt rules, sage fill, charcoal/white ink — with
+     one addition: 1.5pt leader lines carrying a small arrowhead, because direction
+     is the information. Sage is fill only, never ink. Nothing else is invented. -->
+<section class="slide dark" aria-label="Architecture — the cloud diagram">
+  <div class="blob blob-tl"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Architecture &middot; 18</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:1100px;">Two coin cells to a coordinator&rsquo;s screen.</div>
+
+    <svg class="chart" viewBox="0 0 1278 460" style="position:absolute; left:81px; top:262px; width:1278px; height:460px;" aria-label="Cloud architecture diagram">
+      <defs>
+        <marker id="ah" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+          <path d="M0,0 L9,3.5 L0,7 z" fill="#FFFFFF"/>
+        </marker>
+      </defs>
+      <g fill="none" stroke="#FFFFFF" stroke-width="3">
+        <rect x="0"   y="26"  width="196" height="66" rx="16"/>
+        <rect x="0"   y="112" width="196" height="66" rx="16"/>
+        <rect x="300" y="52"  width="228" height="114" rx="20"/>
+        <rect x="612" y="0"   width="666" height="282" rx="24"/>
+      </g>
+      <g stroke="#FFFFFF" stroke-width="1.5" fill="none" marker-end="url(#ah)">
+        <path d="M196,59 L248,59 L248,109 L292,109"/>
+        <path d="M196,145 L248,145 L248,111 L292,111"/>
+        <path d="M528,109 L604,109"/>
+        <path d="M846,282 L846,340"/>
+        <path d="M1066,282 L1066,340"/>
+        <path d="M1276,282 L1276,310 L1180,310 L1180,340"/>
+      </g>
+      <g fill="#FFFFFF" font-family="'Poppins',sans-serif" font-weight="700" font-size="24">
+        <text x="20" y="66">Front door</text>
+        <text x="20" y="152">Toilet door</text>
+        <text x="322" y="100">Block gateway</text>
+      </g>
+      <g fill="#FFFFFF" fill-opacity=".8" font-family="'Poppins',sans-serif" font-size="24">
+        <text x="322" y="138">1 per 50&ndash;100 flats</text>
+        <text x="0" y="330">433 MHz &middot; 10 mW &middot; sent 3&times; &middot; transmit-only</text>
+        <text x="0" y="364">no clock, no internet</text>
+        <text x="300" y="206">de-dup &middot; timestamp</text>
+        <text x="300" y="240">buffer to flash</text>
+        <text x="300" y="274">MQTT/TLS over WiFi</text>
+      </g>
+      <text x="632" y="-8" fill="#FFFFFF" font-family="'Poppins',sans-serif" font-weight="700" font-size="24" dy="36">Alibaba Cloud &middot; Singapore</text>
+
+      <g fill="none" stroke="#FFFFFF" stroke-width="3">
+        <rect x="632" y="58"  width="202" height="62" rx="14"/>
+        <rect x="854" y="58"  width="202" height="62" rx="14"/>
+        <rect x="1056" y="58" width="202" height="62" rx="14"/>
+        <rect x="632" y="136" width="202" height="62" rx="14"/>
+        <rect x="854" y="136" width="202" height="62" rx="14"/>
+        <rect x="1056" y="136" width="202" height="62" rx="14"/>
+        <rect x="632" y="206" width="202" height="62" rx="14"/>
+        <rect x="854" y="206" width="202" height="62" rx="14"/>
+        <rect x="1056" y="206" width="202" height="62" rx="14"/>
+      </g>
+      <g fill="#FFFFFF" font-family="'Poppins',sans-serif" font-size="24">
+        <text x="650" y="96">IoT Platform</text>
+        <text x="872" y="96">fn-ingest</text>
+        <text x="1074" y="96">PostgreSQL</text>
+        <text x="650" y="174">fn-tripwire 15m</text>
+        <text x="872" y="174">fn-score 03:30</text>
+        <text x="1074" y="174">fn-agent 5m</text>
+        <text x="650" y="244">Model Studio</text>
+        <text x="872" y="244">ECS dashboard</text>
+        <text x="1074" y="244">OSS &middot; KMS</text>
+      </g>
+
+      <g fill="#869A69" stroke="#FFFFFF" stroke-width="3">
+        <rect x="745" y="340" width="202" height="66" rx="16"/>
+        <rect x="965" y="340" width="202" height="66" rx="16"/>
+      </g>
+      <g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="9 7">
+        <rect x="1185" y="340" width="93" height="66" rx="16"/>
+      </g>
+      <g fill="#FFFFFF" font-family="'Poppins',sans-serif" font-size="24">
+        <text x="763" y="380">Coordinator</text>
+        <text x="983" y="380">Family app</text>
+        <text x="1278" y="434" text-anchor="end">not Alibaba</text>
+        <text x="1203" y="380">Her</text>
+      </g>
+    </svg>
+
+    <div class="notes"><b>The whole path.</b> Two battery nodes in the flat talk 433 MHz at 10 mW e.r.p., each message sent three times with random gaps because the radio is transmit-only; the node has no clock and no internet. The block gateway &mdash; one per 50&ndash;100 flats &mdash; de-duplicates the repeats, stamps the event from its own NTP clock and buffers it to flash, so the event is durable even with the line down. From there MQTT over TLS on the block&rsquo;s WiFi or Ethernet to <b>Alibaba Cloud, ap-southeast-1</b>. <b>IoT Platform</b> holds a certificate per device and raises a last-will when a gateway dies. <b>fn-ingest</b> writes the row and judges nothing. <b>ApsaraDB RDS for PostgreSQL</b> holds the event log, cases, referrals and due_actions; <b>OSS</b> holds voice notes. <b>fn-tripwire</b> every 15 minutes, <b>fn-score</b> nightly at 03:30, <b>fn-agent</b> every 5 minutes. <b>One ECS instance</b> serves the dashboard and is the only always-on piece. <b>WhatsApp Business Cloud API is Meta, not Alibaba</b>, drawn dashed for that reason. Why each service, and what breaks without it, on the stack appendix page.</div>
+  </div>
+</section>
+
+<!-- ============ 19 / ARCHITECTURE — what runs where. Archetype E ==================== -->
+<section class="slide dark" aria-label="Architecture — what runs where">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Architecture &middot; 19</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">Only the dashboard is always on.</div>
+
+    <div class="body abs" style="left:843px; top:158px; width:516px;">Everything runs in Singapore. One ECS instance serves the dashboard.</div>
+    <div class="body abs" style="left:843px; top:290px; width:516px;">WhatsApp is the one piece that is not Alibaba.</div>
+
+    <div class="card" style="left:81px; top:443px; width:415px; height:257px;">
+      <div class="cardbody abs" style="left:28px; top:58px; width:359px;">IoT Platform: a certificate per device, and it tells us when a gateway dies.</div>
+    </div>
+    <div class="pill" style="left:109px; top:411px; width:320px;"><span class="pl">Devices</span><span class="bsq"></span></div>
+
+    <div class="card" style="left:521px; top:443px; width:415px; height:257px;">
+      <div class="cardbody abs" style="left:28px; top:58px; width:359px;">Four Function Compute jobs: write it down, a 15-minute tripwire, nightly scoring, a 5-minute agent.</div>
+    </div>
+    <div class="pill" style="left:549px; top:411px; width:320px;"><span class="pl">Compute</span><span class="bsq"></span></div>
+
+    <div class="card" style="left:961px; top:443px; width:415px; height:257px;">
+      <div class="cardbody abs" style="left:28px; top:58px; width:359px;">PostgreSQL for events, cases and referrals. OSS for voice notes. KMS and RAM for keys and access.</div>
+    </div>
+    <div class="pill" style="left:989px; top:411px; width:320px;"><span class="pl">Data</span><span class="bsq"></span></div>
+
+    <div class="notes">All in <b>ap-southeast-1</b>. Four Function Compute jobs, one ECS instance, PostgreSQL, OSS, KMS and RAM. <b>WhatsApp Business Cloud API is Meta, not Alibaba.</b> Why each service, what breaks without it, and what we deliberately did not use are on the architecture appendix pages.</div>
+  </div>
+</section>
+
+<!-- ============ 19 / ARCHITECTURE — where Qwen sits. 2-up mirrored cards =========== -->
+<section class="slide light" aria-label="Architecture — where Qwen sits">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Architecture &middot; 20</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">Qwen handles language. Scoring is arithmetic.</div>
+    <div class="body abs" style="left:843px; top:158px; width:516px;">A score you cannot re-run is a score a coordinator cannot argue with.</div>
+
+    <!-- 2-up grid: 314-815, 857-1359 -->
+    <div class="card" style="left:314px; top:443px; width:501px; height:257px;">
+      <div class="cardbody abs" style="left:28px; top:58px; width:445px;">Transcribes her voice note in four languages. Sorts the reply into five outcomes. Finds the need hidden inside a refusal. Drafts the referral.</div>
+    </div>
+    <div class="pill" style="left:342px; top:411px; width:365px;"><span class="pl">Qwen does</span><span class="bsq"></span></div>
+
+    <div class="card" style="left:857px; top:443px; width:502px; height:257px;">
+      <div class="cardbody abs" style="left:28px; top:58px; width:446px;">Never computes a risk score. Never sends anything. Never decides to climb past a no.</div>
+    </div>
+    <div class="pill" style="left:885px; top:411px; width:365px;"><span class="pl">Qwen never</span><span class="bsq"></span></div>
+
+    <div class="notes">Every Qwen call goes through <b>Model Studio</b>: ASR for voice notes, qwen-plus at temperature 0 for the five-outcome classification and the need hidden inside a refusal, qwen-max for referral drafts. The three hard lines and the honest caveats are on the architecture appendix page.</div>
+  </div>
+</section>
+
+<!-- ============ 21 / ARCHITECTURE — why a relational database ====================== -->
+<section class="slide light" aria-label="Architecture — why PostgreSQL">
+  <div class="blob blob-tl"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Architecture &middot; 21</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:640px;">Our rules are constraints, not hopes.</div>
+    <div class="body abs" style="left:81px; top:420px; width:519px;">In a document store these are things we promise to remember. Here the database refuses.</div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:182px;">
+      <div class="ch abs" style="left:28px; top:22px;">The contact budget</div>
+      <div class="cardbody abs" style="left:28px; top:70px; width:452px;">A windowed count, checked before every send. One SQL statement.</div>
+    </div>
+    <div class="box" style="left:843px; top:358px; width:516px; height:182px;">
+      <div class="ch abs" style="left:28px; top:22px;">A human must release</div>
+      <div class="cardbody abs" style="left:28px; top:70px; width:452px;">A referral cannot be marked sent without one. The column says so.</div>
+    </div>
+    <div class="box" style="left:843px; top:558px; width:516px; height:171px;">
+      <div class="ch abs" style="left:28px; top:22px;">A case cannot close</div>
+      <div class="cardbody abs" style="left:28px; top:70px; width:452px;">While any referral is open. A trigger blocks it.</div>
+    </div>
+
+    <div class="notes"><b>Why PostgreSQL.</b> The contact budget is a windowed aggregate checked before every send &mdash; SQL window functions do it in one statement, and anything else gets the boundaries wrong, which here means contacting a woman who asked to be left alone. The design rules become constraints the database enforces rather than hopes held in application code. Node events sit in a TimescaleDB hypertable on the same instance. Full reasoning, and why not Tablestore, on the data appendix page.</div>
+  </div>
+</section>
+
+<!-- ============ 22 / ARCHITECTURE — how the score is computed ====================== -->
+<section class="slide dark" aria-label="Architecture — how the score is computed">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Architecture &middot; 22</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">The weights enforce the rule.</div>
+    <div class="body abs" style="left:81px; top:400px; width:519px;">Sensors alone cap at 55 confidence. The dispatch column starts higher.</div>
+    <div class="body abs" style="left:81px; top:590px; width:519px;">The hardware cannot authorise climbing past a refusal.</div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:267px;">
+      <div class="metric abs" style="left:28px; top:28px;">162</div>
+      <div class="body abs" style="left:28px; top:134px; width:452px;">is what the urgency caps sum to, not 100. No one channel can reach high alone.</div>
+    </div>
+    <div class="box" style="left:843px; top:461px; width:516px; height:268px;">
+      <div class="metric abs" style="left:28px; top:28px;">5</div>
+      <div class="body abs" style="left:28px; top:134px; width:452px;">components make confidence: coverage, corroboration, reliability, recency, consistency.</div>
+    </div>
+
+    <div class="notes"><b>Urgency is a capped sum of per-channel contributions and the caps sum to 162, not 100</b>, so crossing the high-urgency line takes at least three channels at moderate or two at severe &mdash; the weights enforce the independence requirement themselves. Confidence is five weighted components followed by hard caps that bind absolutely; <b>cap_single_family = 55</b> means a sensor-only case cannot reach the dispatch column, only verification. The hardware alone can never authorise climbing past a refusal. Qwen computes none of this. Full arithmetic on the data appendix page.</div>
+  </div>
+</section>
+
+<!-- ============ 23 / ARCHITECTURE — tracking to resolution. Archetype F ============ -->
+<section class="slide light" aria-label="Architecture — tracking to resolution">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Architecture &middot; 23</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">An alert is done. A case is not.</div>
+    <div class="body abs" style="left:81px; top:420px; width:519px;">Every five minutes a job works a table of what is due and chases what has stalled.</div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:571px;">
+      <div class="hair" style="left:0; top:111px; width:510px;"></div>
+      <div class="hair" style="left:0; top:225px; width:510px;"></div>
+      <div class="hair" style="left:0; top:339px; width:510px;"></div>
+      <div class="hair" style="left:0; top:453px; width:510px;"></div>
+
+      <div class="verb abs"  style="left:74px; top:26px;">Drafted</div>
+      <div class="gloss abs" style="left:74px; top:72px; width:408px;">by Qwen, in their format</div>
+      <div class="verb abs"  style="left:74px; top:140px;">Sent</div>
+      <div class="gloss abs" style="left:74px; top:186px; width:408px;">only after a human releases it</div>
+      <div class="verb abs"  style="left:74px; top:254px;">Acknowledged</div>
+      <div class="gloss abs" style="left:74px; top:300px; width:408px;">one click, no account</div>
+      <div class="verb abs"  style="left:74px; top:368px;">In progress</div>
+      <div class="gloss abs" style="left:74px; top:414px; width:408px;">chased at 4h, 12h and 7 days</div>
+      <div class="verb abs"  style="left:74px; top:482px;">Resolved</div>
+      <div class="gloss abs" style="left:74px; top:528px; width:408px;">somebody confirms they went</div>
+    </div>
+
+    <div class="badge" style="left:794px; top:167px;">1</div>
+    <div class="badge" style="left:794px; top:281px;">2</div>
+    <div class="badge" style="left:794px; top:395px;">3</div>
+    <div class="badge" style="left:794px; top:509px;">4</div>
+    <div class="badge" style="left:794px; top:623px;">5</div>
+
+    <div class="notes"><b>fn-agent runs every five minutes against a due_actions table</b>, drafting referrals, sending Tier 1 messages inside the contact budget and running the chasers at 4 hours, 12 hours and 7 days. <b>A database trigger blocks a case from closing while any referral is open</b> &mdash; the rule is in the schema, not a code path somebody can forget. Recipients acknowledge through a signed, expiring link with no account. Demo timing and the full state machine are on the data appendix page.</div>
+  </div>
+</section>
+
+<!-- ============ APPENDIX (print only) — data, scoring and tracking ================= -->
+<section class="appendix" aria-label="Appendix — data, scoring and tracking">
+  <div class="apx-title">Appendix &mdash; data, scoring and tracking</div>
+  <div class="apx-sub">Supporting detail for slides 21, 22 and 23.</div>
+
+  <p><b>Why PostgreSQL and not a document or wide-column store.</b> Two structural reasons. <b>The contact budget is a windowed aggregate on the hot path:</b> before every outbound message the system must know how many times she has been contacted in the last ten days and when the last one was &mdash; 48-hour minimum gap, maximum three per ten days, interval doubling after a refusal. SQL window functions answer that in one statement; anything else re-implements them in application code and gets the boundaries wrong, which here means contacting a woman who has already asked to be left alone.</p>
+
+  <p><b>The design rules become constraints the database enforces.</b> A referral cannot be marked sent without a human release, because that is a column and a check rather than a convention. A case cannot close while any referral is open, because a trigger blocks the transition. In a document store both are hopes held in application code, and the first refactor breaks them silently.</p>
+
+  <p><b>Node events live in a TimescaleDB hypertable</b> &mdash; the same Postgres instance and the same SQL, with separate storage and compression, chunked weekly. It is the one place the volume justifies special handling and it costs nothing in complexity, because it is still Postgres.</p>
+
+  <p><b>Urgency is a capped sum of per-channel contributions, and the caps sum to 162, not 100.</b> That is deliberate: crossing 60, the high-urgency line, takes at least three channels at moderate or two at severe. <b>The weights themselves enforce the independence requirement</b>, rather than leaving it to a separate rule somebody can forget to apply.</p>
+
+  <p><b>Confidence is five weighted components</b> &mdash; coverage, corroboration, reliability, recency, consistency &mdash; followed by <b>hard caps that bind absolutely</b>, taking the minimum rather than the average. The cap that earns its place is <b>cap_single_family = 55</b>: when only one independent signal family is contributing, confidence cannot exceed 55 however bad the reading looks. <b>A sensor-only case therefore cannot reach the dispatch column of the grid.</b> It reaches the verification column, which is where it belongs. This should be uncomfortable and it is correct: <b>the hardware alone can never authorise climbing past a refusal.</b></p>
+
+  <p><b>Two axes, never one number.</b> Urgency says how bad and how fast; confidence says how much the system trusts its own reading. A confident &ldquo;probably nothing&rdquo; and a shaky &ldquo;might be dying&rdquo; are completely different situations, and the decisive cell &mdash; high urgency with low confidence &mdash; buys verification, not dispatch. Every case carries its ranked list of contributing signals so a coordinator can check the reasoning and disagree with it. <b>Qwen computes none of this:</b> scoring is arithmetic, and Qwen turns the ranked list into a sentence.</p>
+
+  <p><b>fn-agent runs every five minutes against a due_actions table.</b> One table of due work plus one poller is debuggable by students and survives a restart; per-case delay queues are not. It drafts referrals, sends Tier 1 messages inside the contact budget, and runs the chasers at <b>4 hours, 12 hours and 7 days</b>. Referral states run drafted &rarr; sent &rarr; acknowledged &rarr; in progress &rarr; resolved.</p>
+
+  <p><b>A database trigger blocks a case from closing while any referral is still open.</b> The rule is in the schema, not in a code path somebody can forget. That is the difference between an alert and a case: <b>an alert fires and is done; a case is not done until somebody has been.</b> Recipients acknowledge through a signed, expiring link with no account &mdash; they are not our customers, and a referral that needs a password is a referral that sits unread.</p>
+
+  <p><b>On the demo.</b> The 4h, 12h and 7d timers run on a compressed profile on stage, or with an &ldquo;advance the clock for this case&rdquo; control. <b>The code path is identical</b> &mdash; the same due_actions row, the same poller, the same transition written to the log. Only the interval differs, and we say so. That is the difference between compressing time and faking it.</p>
+
+  <p><b>Why there is no neighbour or public reporting channel.</b> The brief lists &ldquo;a neighbour&rsquo;s message&rdquo; among the sources to reconcile, and we deliberately do not build one. A neighbour will not take time out of their day to report on a neighbour &mdash; the project reached the same conclusion when it set the neighbour-report weight to zero, and a report that will not arrive is worth nothing however well it would be handled. A friend might, and that is the harder problem: we would have no way to establish who is reporting or what standing they have. <b>An unverifiable report is worse than no report, because it enters the system looking like evidence</b> and then has to be weighed, matched to a person and possibly acted on. <b>We reconcile four source families instead:</b> in-flat sensing, the operator&rsquo;s own service and attendance records, human observation written by staff and befrienders, and her own words. Volunteer visit notes and missed check-ins are both in scope and both arrive through the operator, which is the substance of that requirement. What we excluded is unsolicited public reporting. That is a design judgement, not an oversight, and it is a better answer than a channel nobody uses.</p>
+</section>
+
+<!-- ============ APPENDIX (print only) — the path and the stack ====================== -->
+<section class="appendix" aria-label="Appendix — architecture, the path and the stack">
+  <div class="apx-title">Appendix &mdash; the path and the stack</div>
+  <div class="apx-sub">Supporting detail for slides 17 and 18. Everything runs in ap-southeast-1.</div>
+
+  <p><b>The node has no clock and no internet.</b> It builds a frame of tens of bytes with a sequence number and no timestamp, and transmits blind three times with random gaps, because the radio is transmit-only and cannot be acknowledged. The block gateway receives, checks the CRC, discards the duplicate repeats, stamps the event from its own NTP clock and appends it to flash. <b>At that point the event is durable even with the internet gone</b> &mdash; the gateway buffers and forwards when the line returns. From there, MQTT over TLS to IoT Platform, and a Function Compute handler writes the row.</p>
+
+  <p><b>The ingest handler judges nothing.</b> Ingestion and interpretation are separate, so a day can be replayed and give the same answer. The nightly 03:30 run rebuilds her baseline from her own history &mdash; not a population&rsquo;s &mdash; and scores the whole cohort; a coordinator opens a ranked list by 08:30.</p>
+
+  <p><b>The one thing that cannot wait</b> is a 15-minute tripwire function over a very short list of flat thresholds: a flat over 35&nbsp;&deg;C, a node gone silent, a door count collapsed to zero. That is the only genuinely time-sensitive sensor reading in the design.</p>
+
+  <p><b>Under a minute from magnet to durably stored; about five hours to anybody deciding anything.</b> That is a design decision, not a limitation. A three-week decline does not need a ninety-second decision loop, and building one would add real cost and real failure modes to change no outcome.</p>
+
+  <p><b>IoT Platform</b> rather than a plain HTTPS endpoint, for three things it gives you free: per-device X.509 certificates so a gateway proves it is itself; a last-will message, which is literally how a dead gateway announces itself; and over-the-air firmware update, needed the first time a block of fifty flats needs a fix.</p>
+
+  <p><b>Function Compute</b> because the work is event-shaped, spiky and tiny, and paying for an always-on server to write a few hundred rows is waste. <b>fn-ingest</b> writes rows. <b>fn-tripwire</b> runs every 15 minutes. <b>fn-score</b> runs nightly at 03:30. <b>fn-agent</b> runs every 5 minutes against a due_actions table, drafting referrals, sending Tier 1 messages inside the contact budget, and running the 4h, 12h and 7d chasers. That last one is the difference between an alert and a case: <b>an alert fires and is done; a case is not done until somebody has been.</b></p>
+
+  <p><b>ApsaraDB RDS for PostgreSQL</b> holds the append-only event log, the cases and referrals, and the due_actions table the timers read. Relational because &ldquo;a case closes only when every referral closes&rdquo; is a foreign key, and enforcing it in the schema is the honest way to do it. Managed, because nobody on a student team should be running backups by hand.</p>
+
+  <p><b>OSS</b> for voice notes and generated referral documents. <b>Model Studio</b> for Qwen. <b>One ECS instance</b> for the dashboard and API &mdash; the only genuinely always-on, conventional piece. <b>KMS</b> for WhatsApp tokens, model keys, the database password and the key that signs acknowledge links. <b>RAM</b> roles per function, so fn-ingest can write events and nothing else. <b>Log Service and CloudMonitor</b>, keeping operational alerts to the team separate from care alerts to the coordinator &mdash; confusing the two is how a coordinator learns to ignore the dashboard.</p>
+
+  <p><b>WhatsApp Business Cloud API is Meta, not Alibaba</b>, and is named as such. She already has it: nothing new to learn, nothing new to open, and the message comes from an organisation she knows. Her replies arrive through API Gateway, which terminates TLS and checks Meta&rsquo;s signature, into a function. <b>Recipients acknowledge a referral through a signed, expiring link with no account</b> &mdash; they are not our customers, and a referral that needs a password is a referral that sits unread.</p>
+
+  <p><b>Deliberately not used, because a judge asking &ldquo;why no X&rdquo; deserves an answer.</b> Tablestore or MaxCompute: at forty households generating a few hundred events a day, a partitioned PostgreSQL table is the right tool and a wide-column store is theatre &mdash; the crossover is somewhere past a few thousand households and the migration is a day&rsquo;s work, to be done when needed. Kubernetes: four small functions and one web app; it would be the largest thing on the diagram and do the least. A message queue between ingest and the database: a queue earns its place when the writer outpaces the reader, and it does not here &mdash; it is the first thing to add if the cohort grows. Self-hosting Qwen on a GPU instance: Model Studio exists, and a student team self-hosting a model is spending its weekend on the wrong problem.</p>
+</section>
+
+<!-- ============ APPENDIX (print only) — where Qwen sits ============================== -->
+<section class="appendix" aria-label="Appendix — architecture, where Qwen sits">
+  <div class="apx-title">Appendix &mdash; where Qwen sits</div>
+  <div class="apx-sub">Supporting detail for slide 19. Every call goes through Model Studio.</div>
+
+  <p><b>Transcription.</b> Qwen ASR turns the voice note she sends instead of typing into text &mdash; especially in Mandarin, Malay or Tamil. Without it the reply is an audio file nobody reads.</p>
+
+  <p><b>The five outcomes.</b> qwen-plus at temperature 0 with JSON-schema output sorts the reply: asks for help, says she&rsquo;s fine, <b>doesn&rsquo;t parse</b>, no reply, discloses something serious. The third is the interesting one &mdash; <b>low coherence is a signal, not an error.</b> A classifier that returns a label cannot say &ldquo;this reply has stopped making sense&rdquo;; a language model can be asked for exactly that, with a score. qwen-plus rather than qwen-max because this is constrained classification at volume and latency matters.</p>
+
+  <p><b>The need inside the refusal.</b> The same call returns declined:true <b>and</b> disclosed_needs, each with its own confidence. &ldquo;I&rsquo;ve just been lazy, my knee hurts, I won&rsquo;t take the stairs&rdquo; is a no, and also a knee problem, a stairs problem, and a reason she stopped coming. A system that reads only the no throws away the actionable half. <b>This is the best argument in the project for using a language model at all.</b></p>
+
+  <p><b>A serious disclosure</b> gets a dedicated boolean, deliberately tuned to over-trigger. It skips every tier and every timer and goes to a named human. A false positive costs a phone call; a false negative is the worst outcome in the system. The asymmetry is extreme and the threshold reflects it.</p>
+
+  <p><b>Ambiguous person-matching.</b> A deterministic matcher handles the easy cases. For the leftovers &mdash; is &ldquo;Tan Ah Moi, Blk 123 #04-56&rdquo; in the attendance register the same person as &ldquo;Tan A.M., Blk 123&rdquo; in the visit notes? &mdash; qwen-plus returns match, no_match or uncertain against a strict rubric, with its reasoning. <b>It proposes; a human confirms. Nothing merges on a model&rsquo;s say-so.</b></p>
+
+  <p><b>Drafting the referral.</b> qwen-max, because different organisations want different things in a different order, this is the only outward-facing prose in the system, and volume is a handful a day. A human releases it with one click regardless, so spend the money on quality here. Without it the coordinator retypes the same case into four formats &mdash; precisely the staff time the product is sold on. Outbound template translation is cached and reviewed once; it is a template library, not a per-message call.</p>
+
+  <p><b>Explaining a score.</b> The scoring produces an ordered list of contributing signals with weights. Qwen turns that list into a readable sentence. <b>It does not produce the list.</b> If Model Studio is unavailable the dashboard shows the raw ordered list and nothing is lost but polish.</p>
+
+  <p><b>The three hard lines, which the team should be able to recite.</b> <b>One:</b> it never computes urgency or confidence. A model&rsquo;s number cannot be re-run to give the same number, cannot be audited, and cannot explain itself in a way that survives being checked &mdash; and every case must carry a ranked list of contributing signals a coordinator can disagree with. Scoring is arithmetic; Qwen describes the arithmetic. <b>Two:</b> it never sends. It drafts, and a named human releases with one click &mdash; deliberately the only human-in-the-loop gate. <b>Three:</b> it never decides to climb past a no. That needs deterioration over a set number of days, a second independent signal type, and a coordinator&rsquo;s sign-off, all checked in code, by rules, auditable in the log.</p>
+
+  <p><b>Honest caveats.</b> <b>Tamil:</b> we have not verified that Model Studio&rsquo;s ASR handles it to a usable standard, and it should not be promised until someone has fed it real Tamil audio. If it falls short, the honest move is to scope v1 to English, Mandarin and Malay and route Tamil to a human. <b>Where inference happens:</b> confirm the Model Studio endpoint being called is the Singapore one and be ready to say so &mdash; a care-sector judge will ask whether her voice note left Singapore. With synthetic data it does not matter for a demo; it matters enormously for a pilot, and the answer should be the same either way. <b>Confidence is self-reported:</b> a model&rsquo;s stated confidence is not a probability. Treat it as a sorting key for which replies a human reads first, never as a licence to act without one.</p>
+</section>
+
+<!-- ============ 20 / HOW WE ASK HER — 3-up card row ================================== -->
+<section class="slide light" aria-label="How we ask her">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Product &middot; 24</div><div class="hdr-rule"></div>
+
+    <div class="title90 abs" style="left:81px; top:158px; width:900px;">She just gets a message.</div>
+    <div class="body abs" style="left:81px; top:336px; width:860px;">Her daughter installs the app. We fit the sensors.</div>
+
+    <div class="card" style="left:81px; top:443px; width:415px; height:257px;">
+      <div class="cardbody abs" style="left:28px; top:62px; width:359px;">Not from us. From her own centre&rsquo;s WhatsApp account.</div>
+    </div>
+    <div class="pill" style="left:109px; top:411px; width:320px;"><span class="pl">Who sends it</span><span class="bsq"></span></div>
+
+    <div class="card" style="left:521px; top:443px; width:415px; height:257px;">
+      <div class="cardbody abs" style="left:28px; top:62px; width:359px;">Mandarin, Malay or Tamil. She can reply by voice.</div>
+    </div>
+    <div class="pill" style="left:549px; top:411px; width:320px;"><span class="pl">Her language</span><span class="bsq"></span></div>
+
+    <div class="card" style="left:961px; top:443px; width:415px; height:257px;">
+      <div class="cardbody abs" style="left:28px; top:62px; width:359px;">It says plainly that it is automated.</div>
+    </div>
+    <div class="pill" style="left:989px; top:411px; width:320px;"><span class="pl">No pretending</span><span class="bsq"></span></div>
+
+    <div class="notes tall"><b>A reply is proof of life. No reply is proof of nothing.</b> Getting that backwards is the most tempting mistake in the design. The obvious use of asking her is to clear a false alarm &mdash; no doors for four days &mdash; but <b>someone overseas is the person most likely not to reply:</b> no roaming, wrong time zone, phone off. The scenario the check exists to rule out produces exactly the silence a naive design reads as an emergency. <b>So the check clears cases and never confirms them.</b> She replies anything at all: case closes, which resolves most travel and nap cases. She says she is away: case closes and the absence is registered, so the baseline is not polluted. <b>No reply: the case stays open and unresolved and goes to a staff phone call, never to an alarm.</b> No answer to the call either: somebody goes &mdash; three failed attempts is enough and a visit is proportionate. <b>Who goes matters:</b> staff, never the neighbour responder, because an elderly neighbour at the door of a possible collapse makes two casualties instead of one. <b>The system never calls 995 itself;</b> that stays with a named human. Silence becomes evidence only when it stacks: a signal, plus no reply, plus no answer to a call is three independent failures, and silence from her never escalates alone. Two things help the travelling case more than any message: an &ldquo;I&rsquo;m away&rdquo; control in the family app, and asking at enrolment whether she travels.</div>
+  </div>
+</section>
+
+<!-- ============ 21 / HOW AN ORGANISATION HEARS FROM US — archetype F numbered stack === -->
+<section class="slide light" aria-label="How an organisation hears from us">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Product &middot; 25</div><div class="hdr-rule"></div>
+
+    <div class="title90 abs" style="left:81px; top:158px; width:600px;">They click one link.</div>
+    <div class="body abs" style="left:81px; top:420px; width:519px;">The organisation receiving the referral is not our customer, and never will be.</div>
+
+    <div class="box" style="left:843px; top:220px; width:516px; height:447px;">
+      <div class="hair" style="left:0; top:149px; width:510px;"></div>
+      <div class="hair" style="left:0; top:298px; width:510px;"></div>
+
+      <div class="verb abs"  style="left:74px; top:40px;">Arrives</div>
+      <div class="gloss abs" style="left:74px; top:88px; width:408px;">a message with a link</div>
+      <div class="verb abs"  style="left:74px; top:189px;">Acknowledged</div>
+      <div class="gloss abs" style="left:74px; top:237px; width:408px;">one click &mdash; no account, no login</div>
+      <div class="verb abs"  style="left:74px; top:338px;">Chased</div>
+      <div class="gloss abs" style="left:74px; top:386px; width:408px;">4h resend. 12h escalate.</div>
+    </div>
+
+    <div class="badge" style="left:794px; top:246px;">1</div>
+    <div class="badge" style="left:794px; top:395px;">2</div>
+    <div class="badge" style="left:794px; top:544px;">3</div>
+  </div>
+</section>
+
+<!-- ============ 22 / HOW EVERYONE KEEPS TRACK — 2-up card system ====================== -->
+<section class="slide dark" aria-label="How everyone keeps track">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Product &middot; 26</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">Two views, deliberately different.</div>
+    <div class="body abs" style="left:843px; top:158px; width:516px;">Not her messages. Not her data. The family gets reassurance, not surveillance.</div>
+
+    <!-- 2-up grid: 314-815, 857-1359. Tab-pill straddles each card's top edge. -->
+    <div class="card" style="left:314px; top:443px; width:501px; height:257px;">
+      <div class="cardbody abs" style="left:28px; top:62px; width:445px;">A dashboard: every open case, how urgent it is, and which organisation is holding it up.</div>
+    </div>
+    <div class="pill" style="left:342px; top:411px; width:365px;"><span class="pl">The coordinator</span><span class="bsq"></span></div>
+
+    <div class="card" style="left:857px; top:443px; width:502px; height:257px;">
+      <div class="cardbody abs" style="left:28px; top:62px; width:446px;">The app they installed at enrolment: is someone checking on her, did the visit happen, what she agreed to.</div>
+    </div>
+    <div class="pill" style="left:885px; top:411px; width:365px;"><span class="pl">The family</span><span class="bsq"></span></div>
+  </div>
+</section>
+
+<!-- ============ 23 / PRODUCT — the risk model. CHART 3, paired bars (dark only) ======= -->
+<section class="slide dark" aria-label="Risk model">
+  <!-- DEVIATION 3: one corner only behind the chart -->
+  <div class="blob blob-tl"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Product &middot; 27</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:900px;">The best signals are boring and free.</div>
+    <div class="body abs" style="left:81px; top:296px; width:900px;">Signal value is reliability times the chance it is ever generated. A perfect signal nobody produces is worth nothing.</div>
+
+    <div class="box" style="left:81px; top:410px; width:1278px; height:300px;">
+      <svg class="chart" viewBox="0 0 1222 272" style="position:absolute; left:28px; top:16px; width:1222px; height:272px;">
+        <!-- legend in near-black chips -->
+        <rect x="0" y="0" width="160" height="36" rx="6" fill="#0F1015"/>
+        <text class="lgd" x="16" y="25" fill="#FFFFFF">reliability</text>
+        <rect x="174" y="0" width="212" height="36" rx="6" fill="#0F1015"/>
+        <text class="lgd" x="190" y="25" fill="#ADBA5E">ever generated</text>
+
+        <!-- paired columns 58 wide, 13 apart within a pair, 75 between pairs. Flat, no
+             rounding, no labels on bars. -->
+        <g>
+          <rect x="60"  y="83"    width="58" height="132"   fill="#FFFFFF"/>
+          <rect x="131" y="66.5"  width="58" height="148.5" fill="#ADBA5E"/>
+          <rect x="264" y="99.5"  width="58" height="115.5" fill="#FFFFFF"/>
+          <rect x="335" y="66.5"  width="58" height="148.5" fill="#ADBA5E"/>
+          <rect x="468" y="66.5"  width="58" height="148.5" fill="#FFFFFF"/>
+          <rect x="539" y="132.5" width="58" height="82.5"  fill="#ADBA5E"/>
+          <rect x="672" y="50"    width="58" height="165"   fill="#FFFFFF"/>
+          <rect x="743" y="132.5" width="58" height="82.5"  fill="#ADBA5E"/>
+          <rect x="876" y="116"   width="58" height="99"    fill="#FFFFFF"/>
+          <rect x="947" y="198.5" width="58" height="16.5"  fill="#ADBA5E"/>
+        </g>
+        <g class="tick" fill="#FFFFFF" fill-opacity=".85" text-anchor="middle">
+          <text x="124" y="252">Centre attendance</text>
+          <text x="328" y="252">Meal round</text>
+          <text x="532" y="252">Visit note</text>
+          <text x="736" y="252">Says vs does</text>
+          <text x="940" y="252">Neighbour report</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="notes">Our own ranking, not measured data: we have no pilot and nothing here was counted. Two rules fall out of it. A reassuring self-report can never close a case &mdash; &ldquo;I called and she said she&rsquo;s fine&rdquo; is the lowest-trust input in the system and the one that closes tickets today. And you need at least one non-verbal channel, because she can say anything but she cannot make herself appear at the Tuesday group.</div>
+  </div>
+</section>
+
+<!-- ============ 24 / BUSINESS MODEL — asymmetric split ================================ -->
+<section class="slide light" aria-label="Business model">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Business model &middot; 28</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:519px;">The operator pays. The state saves.</div>
+    <div class="body abs" style="left:81px; top:400px; width:519px;">Per-senior-per-month to a multi-centre operator, hardware at cost. Pricing is not set.</div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:267px;">
+      <div class="ch abs" style="left:28px; top:26px; width:452px;">To an operator: staff efficiency</div>
+      <div class="cardbody abs" style="left:28px; top:110px; width:452px;">The same forty visits a week, aimed at the forty that changed. That lands in their budget.</div>
+    </div>
+    <div class="box" style="left:843px; top:461px; width:516px; height:268px;">
+      <div class="ch abs" style="left:28px; top:26px; width:452px;">To AIC or MOH: outcomes</div>
+      <div class="cardbody abs" style="left:28px; top:110px; width:452px;">Earlier intervention, fewer crises. Those savings never show on an operator&rsquo;s books &mdash; which is why nobody has bought this yet.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 25 / HARDWARE COST — archetype G, metric panel ======================
+     Every figure priced from live seller pages on 26 Dec 2026, USD at 1 = S$1.29887.
+     What the figure EXCLUDES is substantial and sits in the notes, where the presenter
+     can answer it: labour, shipping, GST, unpriced cells and magnets, brokered lines,
+     and the unverified 433MHz regulatory position. -->
+<section class="slide light" aria-label="Hardware cost">
+  <!-- DEVIATION 3: one corner only on this data slide -->
+  <div class="blob blob-tl"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Hardware &middot; 29</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">The box costs more than the brains.</div>
+    <div class="body abs" style="left:81px; top:380px; width:519px;">Front door and toilet door. Two units per home.</div>
+    <div class="metric abs" style="left:81px; top:490px;">S$7.11</div>
+    <div class="body abs" style="left:81px; top:600px; width:519px;">all-in at 1,000 units &mdash; 29% under our S$10 target.</div>
+
+    <div class="box" style="left:843px; top:158px; width:516px; height:534px;">
+      <div class="hair" style="left:0; top:265px; width:510px;"></div>
+      <div class="metric abs" style="left:28px; top:28px;">S$2.21</div>
+      <div class="body abs" style="left:28px; top:134px; width:452px;">electronics, PCB and machine placement.</div>
+      <div class="metric abs" style="left:28px; top:294px;">S$4.10</div>
+      <div class="body abs" style="left:28px; top:400px; width:452px;">two enclosures &mdash; 58% of the unit cost.</div>
+    </div>
+
+    <div class="notes"><b>Priced 26 Dec 2026 from live seller pages; USD at 1 = S$1.29887.</b> Excluded: all labour, test, firmware, packaging, installation, shipping (US$44 on the 1,000-PCB order alone) and 9% GST. <b>Biggest hole:</b> the CR2032 cells and door magnets are priced from no source &mdash; four items per home on an assumed S$0.30 and S$0.10. Two lines are LCSC-brokered and not firm, and the budget only works through LCSC. <b>Radio:</b> 433.05&ndash;434.79 MHz is a licence-exempt short-range band in Singapore at 10 mW e.r.p.; we are designed to IMDA TS SRD and register under ESER in order to sell &mdash; we are not &ldquo;IMDA-approved&rdquo;. Full bill of materials, regulatory citations and sources are on the appendix page that follows this slide in print.</div>
+  </div>
+</section>
+
+<!-- ============ APPENDIX (print only, not a slide) — hardware and radio ==============
+     Prints as its own page after slide 21. Hidden on screen and not counted by the
+     deck navigation, which still reports 26 slides. -->
+<section class="appendix" aria-label="Appendix — hardware cost and radio compliance">
+  <div class="apx-title">Appendix &mdash; hardware and radio</div>
+  <div class="apx-sub">Supporting detail for slide 21. Every price taken from a live seller page on 26 December 2026; USD converted at 1 USD = 1.29887 SGD.</div>
+
+  <p><b>Key parts, 1,000 units, LCSC.</b> PY32F002 MCU US$0.09 &middot; VG4455 433 MHz transmitter US$0.09 &middot; AHT20 temperature/humidity US$0.43 &middot; DRV5032 Hall sensor US$0.20. Machine placement at JLCPCB&rsquo;s published rate. Electronics, PCB and placement total S$2.21; two enclosures total S$4.10, which is 58% of the S$7.11.</p>
+
+  <p><b>Excluded from the figure.</b> Assembly labour, test, firmware programming, packaging and installation labour &mdash; only JLCPCB&rsquo;s machine-placement rate is included. Shipping, which JLCPCB quoted at US$44 on the 1,000-PCB order alone. Singapore GST at 9% on import.</p>
+
+  <p><b>The biggest hole in the number.</b> The CR2032 cells and the door magnets are not priced from any source. Four items per household sit on an assumed S$0.30 and S$0.10. If those assumptions are wrong the unit cost moves materially.</p>
+
+  <p><b>Not firm.</b> DRV5032 and CC1101 come from LCSC&rsquo;s brokered channel, where LCSC&rsquo;s own page states that price and lead time need to be re-confirmed.</p>
+
+  <p><b>The budget only works through LCSC.</b> The same functions from a Western catalogue distributor run four to seven times more per line and blow the target outright. Genuine Sensirion SHT40 is S$1.98 against AHT20&rsquo;s S$0.68 &mdash; for accuracy this application does not need.</p>
+
+  <p><b>433 MHz is authorised in Singapore.</b> 433.05&ndash;434.79 MHz is an authorised short-range device band under <b>IMDA TS SRD, Issue 1 Rev 3, September 2023, Table 1 sub-band 26a</b>, at a maximum of <b>10 mW e.r.p.</b> with a duty cycle of 10% or less. Operation is <b>licence-exempt</b>: the band is listed at 10 mW ERP under item 13 of the First Schedule to the Telecommunications (Exemption from sections 53, 54(1)(b) and 55) Notification, Cap 323, N 1, as amended by S 588/2023. Our duty cycle is approximately <b>0.003%</b>, around 3,000 times inside IMDA&rsquo;s ceiling.</p>
+
+  <p><b>The band is shared and unprotected, by design.</b> Singapore also allocates 430&ndash;440 MHz to the Amateur Service on a secondary basis. The design therefore assumes interference. <b>The costed radio is transmit-only</b> &mdash; the VG4455 is a transmitter, not a transceiver, so a node cannot be acknowledged and cannot retry on demand. Each message is instead sent more than once with random spacing between the repeats, which is the standard approach for transmit-only devices on a shared band.</p>
+
+  <p><b>To sell, not to operate.</b> No licence is required to operate. To manufacture, import or sell, a <b>Telecommunication Dealer&rsquo;s Licence</b> is required plus registration under IMDA&rsquo;s <b>Enhanced Simplified Equipment Registration (ESER)</b>: no registration fee, no pre-registration evaluation by IMDA, number issued on acceptance of the online declaration, valid five years (IMDA GUIDE EQR, Issue 1 Rev 13, March 2026, &sect;2.2.1.4 and &sect;2.4.1). So: free, same-day registration to sell. We say &ldquo;designed to IMDA TS SRD&rdquo; and &ldquo;registers under ESER&rdquo;. We never say &ldquo;IMDA-approved&rdquo; or &ldquo;IMDA-certified&rdquo;, because ESER is self-declaration and IMDA performs no evaluation.</p>
+
+  <p><b>Still open, and we will ask IMDA in writing.</b> There is no published prototype or pilot exemption. The nearest provision covers personal use not for sale or hire, which deploying into third parties&rsquo; flats may not satisfy.</p>
+
+  <p><b>10 mW e.r.p. is the real engineering constraint, not the regulation.</b> Many cheap 433 MHz ASK modules are rated at or above that in conducted power and will exceed 10 mW e.r.p. on a resonant quarter-wave whip, so each module&rsquo;s rating must be checked and padded down. That power ceiling &mdash; not any rule &mdash; is what limits the link through HDB concrete, and it is precisely why the gateway sits inside the block rather than relying on long range. <b>Fallback:</b> Singapore&rsquo;s main sub-GHz SRD and LPWAN band is <b>917&ndash;925 MHz</b>, widened from 920&ndash;925 MHz on 1 September 2023, at up to 500 mW e.r.p., available if link margin requires it.</p>
+
+  <p><b>Gateway.</b> An ESP32-class <b>microcontroller</b>, not a small computer, at roughly S$11&ndash;13 per block &mdash; so S$0.12&ndash;0.24 per home at 50&ndash;100 flats, noise against the target. <b>Backhaul is WiFi or Ethernet at the block, not cellular:</b> a 4G module alone would break the budget. The consequence is not the hardware price. Somebody has to provide an internet connection and mains power in an HDB common area and grant permission to site the box there &mdash; a monthly cost per block, and a permission problem, neither of which belongs in a per-unit figure.</p>
+
+  <p><b>Optional third tier, deliberately not in the headline.</b> LD2410C mmWave presence module at S$3.57&ndash;4.35, roughly S$8&ndash;12 deployed with power supply and enclosure. It is mains-powered and detects that somebody has stopped moving. <b>It is not fall detection and we never call it that.</b> 57&ndash;64 GHz at 100 mW e.i.r.p. is also licence-exempt under TS SRD 39b, so a 60 GHz presence sensor is legal without a licence.</p>
+
+  <p><b>Sources.</b> lcsc.com/product-detail/C49424671.html &middot; C20539413.html &middot; C2757850.html &middot; cart.jlcpcb.com/quote &middot; sg.element14.com (ABS enclosure search) &middot; imda.gov.sg &mdash; imdatssrd.pdf &middot; sso.agc.gov.sg/SL/TA1999-N1 &middot; imda.gov.sg &mdash; GUIDE EQR.</p>
+</section>
+
+<!-- ============ 26 / TARGET CUSTOMER — multi-centre operators ========================
+     Every count is from the operator's own published material. No operator here is a
+     customer, partner or user, and nothing is claimed about what their centres can see
+     of each other — that is unpublished, so it is on the slide as a question. -->
+<section class="slide dark" aria-label="Target customer — multi-centre operators">
+  <div class="blob blob-tl"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Customer &middot; 30</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:600px;">Which forty changed since you last looked.</div>
+    <div class="body abs" style="left:81px; top:390px; width:519px;">Two thousand clients. Capacity to visit forty a week. One operator can start alone.</div>
+
+    <div class="card" style="left:81px; top:540px; width:519px; height:145px;">
+      <div class="cardbody abs" style="left:28px; top:26px; width:463px;">What we would ask them: &ldquo;When a senior visits your other centre, what can staff there see?&rdquo;</div>
+    </div>
+
+    <div class="lbl24 abs" style="left:843px; top:158px; width:516px;">Multi-centre operators, by AAC count</div>
+
+    <div class="box" style="left:843px; top:206px; width:516px; height:486px;">
+      <div class="hair" style="left:0; top:81px;  width:510px;"></div>
+      <div class="hair" style="left:0; top:162px; width:510px;"></div>
+      <div class="hair" style="left:0; top:243px; width:510px;"></div>
+      <div class="hair" style="left:0; top:324px; width:510px;"></div>
+      <div class="hair" style="left:0; top:405px; width:510px;"></div>
+
+      <div class="cardbody abs" style="left:28px; top:26px;">NTUC Health</div>
+      <div class="ch abs" style="right:28px; top:22px;">25+</div>
+      <div class="cardbody abs" style="left:28px; top:107px;">Thye Hua Kwan</div>
+      <div class="ch abs" style="right:28px; top:103px;">18</div>
+      <div class="cardbody abs" style="left:28px; top:188px;">Fei Yue</div>
+      <div class="ch abs" style="right:28px; top:184px;">13</div>
+      <div class="cardbody abs" style="left:28px; top:269px;">St Luke&rsquo;s ElderCare</div>
+      <div class="ch abs" style="right:28px; top:265px;">12</div>
+      <div class="cardbody abs" style="left:28px; top:350px;">Lions Befrienders</div>
+      <div class="ch abs" style="right:28px; top:346px;">10</div>
+      <div class="cardbody abs" style="left:28px; top:431px;">Montfort Care</div>
+      <div class="ch abs" style="right:28px; top:427px;">10+</div>
+    </div>
+
+    <div class="notes">Counts from each operator&rsquo;s own published material; NTUC Health&rsquo;s FY2025 report states 25 in one place and 26 in another, so we show 25+. Over 230 AACs nationally, up from 154 two years earlier (MOH, March 2026). None of these is a customer, partner or user of ours, and we claim nothing about what their centres can see of each other &mdash; that is unpublished, which is exactly why it is the question we would ask them.</div>
+  </div>
+</section>
+
+<!-- ============ 27 / TEAM — archetype I ============================================== -->
+<section class="slide light" aria-label="Team">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Team &middot; 31</div><div class="hdr-rule"></div>
+
+    <div class="title90 abs" style="left:81px; top:158px; width:600px;">No pilot yet.</div>
+    <div class="body abs" style="left:843px; top:158px; width:516px;">[TEAM NAME] is a student team at Nanyang Polytechnic. A working prototype, no users, no revenue. We won&rsquo;t pretend otherwise.</div>
+
+    <div class="plate" style="left:81px;   top:532px;"></div>
+    <div class="port"  style="left:104px;  top:398px;"></div>
+    <div class="notes">Real team photographs go in the four portrait cards. The stock library in this deck is of older adults, not of us &mdash; using it for team portraits would be a fabricated credential. The four must not all be men.</div>
+    <div class="ch abs"   style="left:105px; top:644px;">[TEAM NAME]</div>
+    <div class="cardbody abs" style="left:105px; top:686px;">[ROLE]</div>
+
+    <div class="plate" style="left:404px;  top:532px;"></div>
+    <div class="port"  style="left:427px;  top:398px;"></div>
+    <div class="ch abs"   style="left:428px; top:644px;">[TEAM NAME]</div>
+    <div class="cardbody abs" style="left:428px; top:686px;">[ROLE]</div>
+
+    <div class="plate" style="left:726px;  top:532px;"></div>
+    <div class="port"  style="left:749px;  top:398px;"></div>
+    <div class="ch abs"   style="left:750px; top:644px;">[TEAM NAME]</div>
+    <div class="cardbody abs" style="left:750px; top:686px;">[ROLE]</div>
+
+    <div class="plate" style="left:1049px; top:532px;"></div>
+    <div class="port"  style="left:1072px; top:398px;"></div>
+    <div class="ch abs"   style="left:1073px; top:644px;">[TEAM NAME]</div>
+    <div class="cardbody abs" style="left:1073px; top:686px;">[ROLE]</div>
+  </div>
+</section>
+
+<!-- ============ 28 / FINANCIALS — 3-up milestone cards. No projection curve =========== -->
+<section class="slide light" aria-label="Financials">
+  <!-- DEVIATION 3: one corner only on this data slide -->
+  <div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Financials &middot; 32</div><div class="hdr-rule"></div>
+
+    <div class="claim abs" style="left:81px; top:158px; width:519px;">A plan, not a projection.</div>
+    <div class="body abs" style="left:843px; top:158px; width:516px;">No revenue line, because there is no revenue. A growth curve here would be a drawing.</div>
+
+    <div class="card" style="left:81px; top:443px; width:415px; height:230px;">
+      <div class="cardbody abs" style="left:28px; top:58px; width:359px;">100 homes at S$7.11 of parts each, plus a gateway per block. Roughly S$900 of parts.</div>
+    </div>
+    <div class="pill" style="left:109px; top:411px; width:320px;"><span class="pl">Months 0&ndash;3</span><span class="bsq"></span></div>
+
+    <div class="card" style="left:521px; top:443px; width:415px; height:230px;">
+      <div class="cardbody abs" style="left:28px; top:58px; width:359px;">One district, one operator, starting from their own records. Inference costs tens of dollars a month.</div>
+    </div>
+    <div class="pill" style="left:549px; top:411px; width:320px;"><span class="pl">Months 3&ndash;9</span><span class="bsq"></span></div>
+
+    <div class="card" style="left:961px; top:443px; width:415px; height:230px;">
+      <div class="cardbody abs" style="left:28px; top:58px; width:359px;">Nobody is paid. Every price is an estimate. If any of that is wrong, the plan is wrong.</div>
+    </div>
+    <div class="pill" style="left:989px; top:411px; width:320px;"><span class="pl">Assumptions</span><span class="bsq"></span></div>
+
+    <div class="notes">The S$7.11 per home is built on the previous slide and carries all of its exclusions &mdash; labour, shipping, GST, unpriced cells and magnets. At 100 homes the volume is a hundredth of the 1,000-unit price break, so parts will cost more than S$900 in practice; treat it as the floor, not the bill. Precedent for the sensor set: SHINESeniors (iCity Lab) used PIR plus reed-switch door contacts in HDB rental flats; HDB piloted SEMAS in 12 rental flats in 2014. Every Singapore precedent is a pilot or research project, not a national rollout.</div>
+  </div>
+</section>
+
+<!-- ============ 29 / VISION — archetype H, opposed statement bands ==================== -->
+<section class="slide dark" aria-label="Vision">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#FFFFFF"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">Vision &middot; 33</div><div class="hdr-rule"></div>
+
+    <div class="box" style="left:81px; top:158px; width:1278px; height:267px;">
+      <div class="title90 abs" style="left:28px; top:34px;">Five<br>years</div>
+      <div class="body abs" style="left:742px; top:60px; width:500px; text-align:right;">Every centre&rsquo;s own logbook becomes a trend curve. The notes were telling them this all along.</div>
+    </div>
+
+    <div class="box" style="left:81px; top:461px; width:1278px; height:268px;">
+      <div class="body abs" style="left:28px; top:60px; width:500px;">Continuous becomes the default. Nobody waits until July to learn that she stopped going out in April.</div>
+      <div class="title90 abs" style="right:28px; top:34px; text-align:right;">Every<br>day</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 30 / CLOSING — archetype J, mirrors the cover ========================= -->
+<section class="slide light" aria-label="Closing">
+  <div class="blob blob-tl"></div><div class="blob blob-br"></div><div class="grain"></div>
+  <div class="layer">
+    <svg class="hdr-mark" viewBox="0 0 28 26"><g fill="#222223"><circle cx="9" cy="8" r="7"/><circle cx="19" cy="8" r="7"/><circle cx="9" cy="18" r="7"/><circle cx="19" cy="18" r="7"/></g></svg>
+    <div class="hdr-word">Gotong</div><div class="hdr-date">The ask &middot; 34</div><div class="hdr-rule"></div>
+
+    <div class="hero abs" style="left:81px; top:266px; width:900px; white-space:nowrap; font-size:150px;">How is she<br>today?</div>
+
+    <div class="lbl20b abs" style="left:990px; top:246px;">The ask &mdash; a pilot</div>
+
+    <div class="disc" style="left:990px; top:300px;">1</div>
+    <div class="abs" style="left:1056px; top:306px; width:303px; font-family:'Poppins',sans-serif; font-weight:400; font-size:24px; line-height:30px;">One multi-centre operator</div>
+    <div class="disc" style="left:990px; top:380px;">2</div>
+    <div class="abs" style="left:1056px; top:386px; width:303px; font-family:'Poppins',sans-serif; font-weight:400; font-size:24px; line-height:30px;">One district, six months</div>
+    <div class="disc" style="left:990px; top:460px;">3</div>
+    <div class="abs" style="left:1056px; top:466px; width:303px; font-family:'Poppins',sans-serif; font-weight:400; font-size:24px; line-height:30px;">Their own existing records as the starting data</div>
+
+    <div class="lbl20b abs" style="left:81px; top:636px;">Contact</div>
+    <div class="lbl20 abs" style="left:81px; top:664px; width:780px;">[TEAM NAME] &middot; [ROLE] &middot; [EMAIL] &middot; Nanyang Polytechnic</div>
+    <div class="lbl20 abs" style="left:81px; top:698px; width:1150px; opacity:.72;">AIC knows who she is. Nobody knows how she is today.</div>
+  </div>
+</section>
+
+</div></div>
+
+<div id="chrome"><b id="cnum">1</b> / 34</div>
+<div id="hint">&larr; &rarr; &middot; PgUp / PgDn &middot; N for notes</div>
+
+<script>
+(function(){
+  var slides = [].slice.call(document.querySelectorAll('.slide'));
+  var i = 0, cnum = document.getElementById('cnum');
+  function show(n){
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function(s, k){ s.classList.toggle('on', k === i); });
+    cnum.textContent = i + 1;
+  }
+  function fit(){
+    // Layout viewport, not visualViewport: visualViewport tracks pinch-zoom, which
+    // would shrink the deck exactly when the reader is trying to magnify it.
+    var de = document.documentElement;
+    var vw = de.clientWidth  || window.innerWidth;
+    var vh = de.clientHeight || window.innerHeight;
+    var k = Math.min(vw / 1440, vh / 810);
+    if (!isFinite(k) || k <= 0) k = 1;
+    de.style.setProperty('--k', k);
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.documentElement);
+
+  function toggleNotes(){ document.body.classList.toggle('show-notes'); }
+
+  window.addEventListener('keydown', function(e){
+    switch(e.key){
+      case 'ArrowRight': case 'PageDown': case ' ': show(i + 1); e.preventDefault(); break;
+      case 'ArrowLeft':  case 'PageUp':            show(i - 1); e.preventDefault(); break;
+      case 'Home': show(0); e.preventDefault(); break;
+      case 'End':  show(slides.length - 1); e.preventDefault(); break;
+      case 'n': case 'N': toggleNotes(); e.preventDefault(); break;
+    }
+  });
+  fit(); show(0);
+})();
+</script>
+</body>
+</html>

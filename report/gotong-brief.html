@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gotong — build brief</title>
+<style>
+@page { size: A4 portrait; margin: 0; }
+@page land { size: A4 landscape; margin: 0; }
+.page.land { page: land; width: 297mm; height: 210mm; padding: 10mm 12mm 9mm; }
+* { margin:0; padding:0; box-sizing:border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: Georgia,'Times New Roman',serif; color:#1A1A1A; background:#fff; font-size:10pt; line-height:1.5; }
+.page { width:210mm; height:297mm; padding:16mm 18mm 14mm; position:relative; overflow:hidden; page-break-after:always; background:#fff; }
+.page:last-child { page-break-after:auto; }
+
+h1 { font-family:'Segoe UI',Helvetica,Arial,sans-serif; font-size:30pt; line-height:1.07; font-weight:700; letter-spacing:-0.02em; }
+h2 { font-family:'Segoe UI',Helvetica,Arial,sans-serif; font-size:15pt; line-height:1.18; font-weight:700; letter-spacing:-0.01em; margin-bottom:4mm; }
+h3 { font-family:'Segoe UI',Helvetica,Arial,sans-serif; font-size:9.5pt; font-weight:700; text-transform:uppercase; letter-spacing:0.09em; color:#7A3B1E; margin:4mm 0 2mm; }
+p { margin-bottom:3mm; }
+.kicker { font-family:'Segoe UI',Helvetica,Arial,sans-serif; font-size:8pt; font-weight:700; text-transform:uppercase; letter-spacing:0.16em; color:#9A9A95; margin-bottom:3.5mm; }
+.folio { position:absolute; bottom:8mm; left:18mm; right:18mm; font-family:'Segoe UI',Helvetica,Arial,sans-serif; font-size:7pt; letter-spacing:0.1em; color:#A8A8A2; text-transform:uppercase; display:flex; justify-content:space-between; }
+.lede { font-size:12pt; line-height:1.42; color:#333; margin-bottom:5mm; }
+.pull { font-family:'Segoe UI',Helvetica,Arial,sans-serif; font-size:12.5pt; line-height:1.3; font-weight:600; color:#7A3B1E; border-left:3px solid #C4703F; padding-left:4.5mm; margin:4.5mm 0; }
+.rule { height:1px; background:#DEDDD6; margin:4mm 0; }
+
+table { width:100%; border-collapse:collapse; font-family:'Segoe UI',Helvetica,Arial,sans-serif; font-size:8pt; margin:2.5mm 0 3.5mm; }
+th { text-align:left; font-weight:700; border-bottom:1.5px solid #1A1A1A; padding:1.8mm 2mm 1.2mm; text-transform:uppercase; letter-spacing:0.05em; font-size:7pt; }
+td { padding:1.5mm 2mm; border-bottom:1px solid #E8E7E0; vertical-align:top; line-height:1.4; }
+td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+tr.tot td { font-weight:700; border-bottom:1.5px solid #1A1A1A; border-top:1px solid #1A1A1A; }
+code { font-family:Consolas,'Courier New',monospace; font-size:8.5pt; background:#F4F2EA; padding:0 1mm; }
+
+.two { display:grid; grid-template-columns:1fr 1fr; gap:6mm; }
+.card { border:1px solid #DEDDD6; padding:3.5mm; }
+.card h4 { font-family:'Segoe UI',Helvetica,Arial,sans-serif; font-size:9pt; font-weight:700; margin-bottom:1.5mm; }
+.card p { font-size:8.5pt; margin-bottom:0; line-height:1.42; }
+.warn { border:1px solid #C4703F; background:#FBF4EF; padding:3.5mm; margin:3.5mm 0; }
+.warn p { margin-bottom:0; font-size:9pt; }
+.good { border:1px solid #6B7F55; background:#F3F6EE; padding:3.5mm; margin:3.5mm 0; }
+.good p { margin-bottom:0; font-size:9pt; }
+ul { margin:0 0 3mm 4.5mm; } li { margin-bottom:1.3mm; }
+.cover { background:#1A1A1A; color:#F4F2EA; }
+.cover h1 { color:#fff; font-size:36pt; } .cover .kicker { color:#C4703F; } .cover .folio { color:#6A6A64; }
+figure { margin:0 0 3mm; } figure img { width:100%; height:46mm; object-fit:cover; display:block; filter:saturate(0.8); }
+</style>
+</head>
+<body>
+
+<!-- 1 COVER -->
+<section class="page cover">
+  <div class="kicker">Build brief · for the team · v2 · 28 December 2026</div>
+  <h1>Watch without<br>watching her.</h1>
+  <div style="height:7mm"></div>
+  <img src="file:///C:/Users/Chris%20Kevin%20Seelan/Gls/Hackathons/NYPxAlibaba%20Hackathon/deck-photos/01-woman-alone-lamplight.jpg" style="width:100%;height:74mm;object-fit:cover;filter:saturate(0.55) brightness(0.82);margin-bottom:8mm" alt="">
+  <p style="font-size:11.5pt;line-height:1.5;color:#CFCCC2;max-width:132mm;">
+    Gotong continuously tracks whether an older person living alone is declining, and tells an Active Ageing Centre who needs help first —
+    <strong style="color:#fff">without a camera, a microphone, a wearable, or an app she has to open.</strong>
+  </p>
+  <p style="font-size:10pt;line-height:1.5;color:#8E8B83;max-width:132mm;margin-top:6mm;">
+    This document is for the team. It describes what we are selling, then exactly what has to be built: the data path, the cloud
+    architecture, every channel we use to reach a human, how the conversation with her is set up, and the edge cases that will break it.
+  </p>
+  <div class="folio"><span>Gotong — build brief</span><span>1</span></div>
+</section>
+
+<!-- 2 WHAT WE SELL -->
+<section class="page">
+  <div class="kicker">What we are selling</div>
+  <h2>Continuous observation, with almost nothing observed.</h2>
+
+  <p class="lede">An Active Ageing Centre coordinator has more names on her list than hours in her week. She cannot visit everyone, so
+  she visits by rota and by rumour. <strong>We tell her who to visit first, and why.</strong></p>
+
+  <p>The product is a ranked list that updates every night: who has changed, how much, and which signals say so. Not an alarm —
+  a priority order, with reasons she can read in one line and argue with.</p>
+
+  <div class="pull">Every AIC system is event-based. It captures her state at the moment a professional was present and looking.
+  We watch the weeks in between, which nobody does.</div>
+
+  <h3>And the privacy is the product, not a concession</h3>
+
+  <p>Most monitoring buys accuracy with intrusion — a camera in the living room, a microphone, a tracker she must wear and charge.
+  Families refuse it, seniors resent it, and centres cannot defend it. <strong>We collect almost nothing, and the cheapest hardware is
+  also the least invasive.</strong> That alignment is why this is sellable.</p>
+
+  <div class="two">
+    <div class="card"><h4>What we never collect</h4><p>No images. No audio, except a voice note she chooses to send. No location,
+    indoors or out. No wearable. No contact list, no browsing, no health records. We cannot tell which room she is in.</p></div>
+    <div class="card"><h4>What we actually collect</h4><p>A door opened. A door closed. The temperature and humidity of one room.
+    The battery level of two sensors. That is the entire feed from her home.</p></div>
+  </div>
+
+  <div class="good">
+    <p><strong>The line to use with a centre:</strong> we can tell you she has stopped leaving the flat, without ever seeing her,
+    hearing her, or knowing where she is. A door sensor cannot embarrass anybody.</p>
+  </div>
+
+  <h3>Why that matters commercially</h3>
+  <p>At <strong>S$7.11 per household</strong> the system goes to everyone a centre watches, not only the handful already flagged.
+  A camera system costs more and gets refused; a wearable gets left in a drawer. <strong>The thing a centre can actually deploy at
+  scale is the thing nobody minds having.</strong> And consent is cheap to obtain when the honest answer to "what will you see?" is
+  "whether your door opened."</p>
+
+  <div class="folio"><span>What we are selling</span><span>2</span></div>
+</section>
+
+<!-- 3 DATA PATH -->
+<section class="page">
+  <div class="kicker">Build · the data path</div>
+  <h2>How data leaves the flat.</h2>
+
+  <p class="lede">Nothing in her home touches the internet. The sensors are one-way radios; a single mains-powered box in the block
+  is the only networked device.</p>
+
+  <table>
+    <tr><th>Stage</th><th>What happens</th><th>Cadence</th></tr>
+    <tr><td><strong>1 · Sensor</strong></td><td>Magnet leaves the Hall sensor; the pin change wakes the sleeping MCU. The node
+    <strong>counts the event locally</strong> and goes back to sleep.</td><td class="num">Per event</td></tr>
+    <tr><td><strong>2 · Node radio</strong></td><td>A packet of 15–30 bytes: door counts, current door state, temperature, humidity,
+    battery voltage, sequence number. <strong>Sent three times with random gaps</strong> — the radio is transmit-only and cannot be
+    acknowledged.</td><td class="num">Hourly</td></tr>
+    <tr><td><strong>3 · Node, urgent</strong></td><td>A node-local rule trips — see edge cases. Transmits immediately.</td><td class="num">Rare</td></tr>
+    <tr><td><strong>4 · Gateway</strong></td><td>Receives on 433 MHz, checks the CRC, discards the two repeats by
+    <code>(node_id, seq)</code>, stamps <code>received_at</code> from its own NTP clock, appends to a flash ring buffer.</td><td class="num">Immediate</td></tr>
+    <tr><td><strong>5 · Backhaul</strong></td><td>MQTT over TLS, QoS 1, authenticated by device certificate, to Alibaba IoT Platform.
+    <strong>WiFi or Ethernet at the block, not cellular.</strong></td><td class="num">≤60 s batches</td></tr>
+  </table>
+
+  <div class="good">
+    <p><strong>Hourly is affordable and we checked.</strong> Sleeping costs ~26 mAh/year; one transmission costs ~0.001 mAh. Hourly
+    adds ~9 mAh/year, taking nominal life from ~8 years to ~6. <strong>We still claim 3–5 years.</strong> Calculated, never measured.</p>
+  </div>
+
+  <h3>Why the gateway buffers</h3>
+  <p>Once an event is in gateway flash it is durable <strong>even with the internet gone</strong>. The buffer holds seven days. On
+  reconnection it replays in order, and the cloud de-duplicates by sequence number. A system whose premise is noticing absence must
+  never confuse <em>she stopped moving</em> with <em>our box stopped listening</em>.</p>
+
+  <h3>Every stream is in one of three states</h3>
+  <p><strong>Observed</strong> — packets arriving, we know what happened. <strong>Quiet</strong> — packets arriving and reporting zero,
+  so she is genuinely still. <strong>Unobserved</strong> — no packets, so we know nothing. <strong>A packet saying "nothing happened" is
+  the heartbeat</strong>, which is why liveness costs no extra energy. Confidence cannot be computed without knowing which state each
+  stream is in.</p>
+
+  <div class="folio"><span>The data path</span><span>3</span></div>
+</section>
+
+<!-- 4 CLOUD -->
+<section class="page">
+  <div class="kicker">Build · cloud architecture</div>
+  <h2>What runs where, and what breaks without it.</h2>
+
+  <p class="lede">Everything in <code>ap-southeast-1</code> (Singapore). One always-on server; everything else wakes when needed.</p>
+
+  <table>
+    <tr><th>Component</th><th>Service</th><th>Job</th><th>If removed</th></tr>
+    <tr><td><strong>Ingestion</strong></td><td>IoT Platform</td><td>Device certificates, MQTT broker, last-will so a dying gateway
+    announces itself, OTA firmware for gateways</td><td>No authenticated path in; anyone could post events</td></tr>
+    <tr><td><strong>fn-ingest</strong></td><td>Function Compute</td><td>Validates shape, maps node to household, appends one immutable
+    row per event. <strong>Judges nothing.</strong></td><td>Nothing is recorded</td></tr>
+    <tr><td><strong>Database</strong></td><td>ApsaraDB RDS<br>PostgreSQL</td><td>Event log, cases, referrals, consent, due actions.
+    Design rules are enforced as constraints</td><td>Everything</td></tr>
+    <tr><td><strong>Object store</strong></td><td>OSS</td><td>Voice notes and generated referral documents</td><td>No voice notes</td></tr>
+    <tr><td><strong>fn-tripwire</strong></td><td>Function Compute<br>every 15 min</td><td>A short list of absolute rules — flat over
+    35 °C for 2 h, node silent, door count collapsed to zero</td><td>Dangerous conditions wait until 03:30</td></tr>
+    <tr><td><strong>fn-score</strong></td><td>Function Compute<br>nightly 03:30</td><td>Rebuilds every baseline, scores the whole
+    cohort, writes the ranked queue. <strong>Arithmetic, not a model</strong></td><td>No ranked list</td></tr>
+    <tr><td><strong>fn-agent</strong></td><td>Function Compute<br>every 5 min</td><td>Works the <code>due_actions</code> table: drafts,
+    sends within the contact budget, runs the 4 h / 12 h / 7 d chasers</td><td>Referrals are sent and forgotten</td></tr>
+    <tr><td><strong>Language</strong></td><td>Model Studio<br>Qwen</td><td>ASR, five-outcome classification, field extraction,
+    person-match adjudication, referral drafting</td><td>Replies must be read by hand</td></tr>
+    <tr><td><strong>Dashboard + API</strong></td><td>ECS (or SAE)</td><td>The coordinator's web app. <strong>The only genuinely
+    always-on piece</strong></td><td>No user interface</td></tr>
+    <tr><td><strong>Secrets</strong></td><td>KMS</td><td>WhatsApp tokens, Model Studio keys, the link-signing key</td><td>Credentials in source</td></tr>
+    <tr><td><strong>Access control</strong></td><td>RAM</td><td>One role per function — <code>fn-ingest</code> can write events and
+    nothing else</td><td>Any bug becomes total compromise</td></tr>
+    <tr><td><strong>Logging</strong></td><td>SLS + CloudMonitor</td><td>Operational alerts to <em>us</em>, kept strictly separate from
+    care alerts to the coordinator</td><td>Silent failure</td></tr>
+  </table>
+
+  <div class="warn">
+    <p><strong>Not Alibaba:</strong> WhatsApp Business Cloud API is Meta's, and it is the only external dependency. It also has the
+    longest lead time — see page 6.</p>
+  </div>
+
+  <p><strong>Only four things need to happen in seconds</strong>, and three involve a human already waiting: a coordinator clicking in
+  the dashboard, her reply arriving, an organisation opening its link. Everything else is batch. <strong>A minute from magnet to stored;
+  about five hours to a decision — deliberately.</strong></p>
+
+  <div class="folio"><span>Cloud architecture</span><span>4</span></div>
+</section>
+
+<!-- 5 ALIBABA DIAGRAM (landscape) -->
+<section class="page land">
+  <div class="kicker" style="margin-bottom:2mm">Build · deployed architecture</div>
+  <h2 style="font-size:13pt;margin-bottom:2.5mm">Every service, and where it sits.</h2>
+  <img src="file:///C:/Users/Chris%20Kevin%20Seelan/Gls/Hackathons/NYPxAlibaba%20Hackathon/assets/alicloud-architecture.png"
+       style="width:100%;height:auto;max-height:158mm;object-fit:contain;display:block" alt="Gotong deployed on Alibaba Cloud">
+  <p style="font-size:8pt;color:#6E6E69;margin-top:2.5mm;line-height:1.45">
+    <strong>Icons are Alibaba Cloud’s own</strong>, from the Alibaba Cloud Design Center set, used to identify their services.
+    Three glyphs are drawn by hand because the official set has none: Key Management Service, the sensor nodes and the block gateway —
+    the last two are our hardware, not Alibaba services. <strong>Model Studio is drawn with the official Machine Learning icon</strong>,
+    because Model Studio postdates that icon set. The WhatsApp mark is a generic bubble, not Meta’s logo.
+    <strong>The Singapore region is an assumption, not a confirmed decision</strong>, and the Model Studio inference endpoint still needs confirming as the Singapore one.
+  </p>
+  <div class="folio" style="left:12mm;right:12mm;bottom:5mm"><span>Deployed architecture</span><span>5</span></div>
+</section>
+
+<!-- 5 CHANNELS -->
+<section class="page">
+  <div class="kicker">Build · channels</div>
+  <h2>Who we contact, how, and who starts it.</h2>
+
+  <p class="lede">Five different humans, five different channels. WhatsApp is only one of them, and only for her.</p>
+
+  <table>
+    <tr><th>Who</th><th>Channel</th><th>Technology</th><th>Who initiates</th></tr>
+    <tr><td><strong>The senior</strong></td><td>WhatsApp, from her centre's own account — text or voice note, her language, openly
+    automated</td><td>WhatsApp Business Cloud API</td><td><strong>A coordinator approves</strong> the first contact. Follow-ups within the
+    thread are automatic, inside the contact budget</td></tr>
+    <tr><td><strong>Family / next of kin</strong></td><td>Mobile app — a status card, an "I'm away" control, nothing of her words</td>
+    <td>App on the same REST API, push notification</td><td>System, only once Tier 2 is reached and <strong>only if she consented to
+    this specific person</strong></td></tr>
+    <tr><td><strong>Neighbour responder</strong></td><td>WhatsApp or SMS: a knock request naming her, her unit, and what she agreed to —
+    <strong>never why</strong></td><td>Same WhatsApp API, separate template</td><td>Coordinator releases it. Never automatic, never for a
+    suspected collapse</td></tr>
+    <tr><td><strong>Coordinator</strong></td><td><strong>Not messaged.</strong> She opens the dashboard and reads a ranked queue</td>
+    <td>Web app on ECS</td><td>She pulls. Email digest optional</td></tr>
+    <tr><td><strong>Receiving organisation</strong></td><td>A referral document plus a <strong>signed expiring link, no account
+    needed</strong> — one click to acknowledge</td><td>Email or WhatsApp; link served by the API, PDF in OSS</td><td><strong>A named
+    human releases it.</strong> Chasers then fire automatically at 4 h, 12 h, 7 d</td></tr>
+  </table>
+
+  <div class="warn">
+    <p><strong>The rule that governs all of it:</strong> nothing that reaches a human outside the system is sent without a named person
+    releasing it. The agent drafts and chases; it never decides to contact somebody new.</p>
+  </div>
+
+  <h3>Why a link and not an account</h3>
+  <p>Receiving organisations are not our customers and will not create logins, learn a portal, or chase a password. A signed URL that
+  expires, opens on a phone, and takes one tap is the difference between a 40% acknowledgement rate and a 5% one. <strong>This is the
+  single highest-leverage UX decision in the build.</strong></p>
+
+  <h3>What the family can and cannot see</h3>
+  <p>They see <em>that</em> someone is checking on her, when contact last happened, and whether a referral is open. <strong>They never
+  see her messages, her sensor data, or any chart of her front door.</strong> That is a permanent restriction, not a setting.</p>
+
+  <div class="folio"><span>Channels</span><span>6</span></div>
+</section>
+
+<!-- 6 THE AGENT -->
+<section class="page">
+  <div class="kicker">Build · her conversation</div>
+  <h2>Setting up the agent that talks to her.</h2>
+
+  <p class="lede">She installs nothing and signs up for nothing. The entire interface is a WhatsApp message from a number her centre
+  already uses.</p>
+
+  <h3>The stack, in build order</h3>
+  <table>
+    <tr><th>#</th><th>Piece</th><th>What it takes</th></tr>
+    <tr><td>1</td><td><strong>Meta Business account + verified business</strong></td><td>A legal entity. <strong>A student team does not
+    have one</strong> — see the risk below</td></tr>
+    <tr><td>2</td><td><strong>WhatsApp Business Cloud API</strong></td><td>A phone number that is not already on consumer WhatsApp;
+    webhook URL for inbound</td></tr>
+    <tr><td>3</td><td><strong>Message templates, pre-approved</strong></td><td>Business-initiated messages <strong>must</strong> use a
+    template Meta has approved, in each language. Approval takes days and can be refused</td></tr>
+    <tr><td>4</td><td><strong>API Gateway → fn-whatsapp-in</strong></td><td>Receives her reply. Without it, her answers look like
+    silence — the worst failure the system has</td></tr>
+    <tr><td>5</td><td><strong>Qwen ASR</strong></td><td>Voice note → text. Four languages. Tamil and dialect quality is unverified and
+    must be tested early</td></tr>
+    <tr><td>6</td><td><strong>Qwen classify + extract</strong></td><td>Five outcomes, plus structured fields with confidence</td></tr>
+  </table>
+
+  <div class="warn">
+    <p><strong>The 24-hour window.</strong> Once she replies, we may message freely for 24 hours. Outside that, every outbound message
+    must be an approved template. This shapes the whole conversation design — <strong>ask one thing, and ask it well</strong>, because
+    the cheap follow-up only exists if she answers.</p>
+  </div>
+
+  <h3>What Qwen does and never does</h3>
+  <div class="two">
+    <div class="card"><h4>Qwen does</h4><p>Transcribe her voice note · sort it into the five outcomes · extract what she disclosed
+    even while refusing · adjudicate ambiguous person-matches · draft a referral in the receiving organisation's format</p></div>
+    <div class="card"><h4>Qwen never</h4><p>Computes a risk score · sends anything · decides to climb past a refusal ·
+    contacts a person nobody approved. <strong>Scoring is arithmetic; Qwen handles language.</strong></p></div>
+  </div>
+
+  <h3>Five outcomes, not two</h3>
+  <p>Asks for help · says she is fine · <strong>the reply does not parse</strong> (low coherence is a signal, not an error — goes to a
+  human) · <strong>no reply</strong> · <strong>discloses something serious</strong> (straight to a named human, skipping every tier).
+  <strong>The refusal usually contains the need</strong> — <em>"I've been lazy, my knee hurts, I won't take the stairs."</em> A system
+  hearing only the "no" throws away the actionable half.</p>
+
+  <div class="folio"><span>Her conversation</span><span>7</span></div>
+</section>
+
+<!-- 7 EDGE CASES -->
+<section class="page">
+  <div class="kicker">Build · edge cases</div>
+  <h2>The cases that will break it.</h2>
+
+  <p class="lede">Most of these produce the same symptom — silence — and telling them apart is the actual engineering problem.</p>
+
+  <table>
+    <tr><th>Case</th><th>What it looks like</th><th>What we do</th></tr>
+    <tr><td><strong>She is overseas</strong></td><td>All doors silent for days, nodes alive</td><td>Ask her. <strong>She is the most
+    likely person not to reply</strong> — no roaming. So no-reply never confirms. "I'm away" control in the family app; ask at enrolment
+    whether she travels</td></tr>
+    <tr><td><strong>Magnet falls off</strong></td><td>Node heartbeating, door state pinned, zero events</td><td>Detected as
+    <code>STUCK_STATE</code>. Goes to the <strong>maintenance queue, not the care queue</strong></td></tr>
+    <tr><td><strong>Flat battery</strong></td><td>Node stops reporting entirely</td><td>Stream becomes <em>unobserved</em>. Confidence
+    falls; <strong>urgency does not rise</strong>. The channel freezes at its last value — zeroing it would make her look better because
+    a sensor broke</td></tr>
+    <tr><td><strong>Gateway down</strong></td><td>78 homes silent at once</td><td><strong>One incident card</strong> saying "78 homes not
+    reporting, scoring suspended" — never 78 cases</td></tr>
+    <tr><td><strong>She naps for three hours</strong></td><td>No events, nodes alive</td><td><strong>Nothing.</strong> Stillness within
+    her own normal range is not a signal. See the long-lie note on page 8</td></tr>
+    <tr><td><strong>Festival or holiday</strong></td><td>Half the cohort goes quiet</td><td><strong>Cohort control</strong> — subtract the
+    centre-wide median deviation for that day. No festival calendar needed; calendars rot, cohorts do not</td></tr>
+    <tr><td><strong>Hospital admission</strong></td><td>Total silence, abrupt</td><td>Absence register. Coordinator marks it;
+    scoring excludes those days from the baseline</td></tr>
+    <tr><td><strong>Her daughter answers</strong></td><td>A reply that is not hers</td><td>Unresolvable technically. Recorded as a reply;
+    flagged at enrolment as the likeliest way consent fails</td></tr>
+    <tr><td><strong>Reply does not parse</strong></td><td>Garbled or incoherent text</td><td>Routed to a human. <strong>Low coherence is
+    itself a signal</strong></td></tr>
+    <tr><td><strong>Wrong person matched</strong></td><td>Two records merged</td><td>Merges are membership rows, never rewrites —
+    <strong>un-merging is structural</strong>. Auto-linking off for the pilot; every match queued for a human</td></tr>
+    <tr><td><strong>Organisation never acknowledges</strong></td><td>Referral sits in <em>sent</em></td><td>Chasers at 4 h, 12 h,
+    then reassignment at 7 days. <strong>A case cannot close while a referral is open</strong></td></tr>
+    <tr><td><strong>She withdraws mid-case</strong></td><td>Consent revoked with work in flight</td><td>Our data goes. A Tier 3 case a
+    coordinator already opened does not retract — <strong>our data is ours to delete; a professional's judgement is not</strong></td></tr>
+    <tr><td><strong>Forged packets</strong></td><td>433 MHz is open and unauthenticated</td><td><strong>Unsolved.</strong> A monitoring
+    system whose inputs a cheap transmitter can forge is not yet a monitoring system. Must be designed before any pilot</td></tr>
+  </table>
+
+  <div class="folio"><span>Edge cases</span><span>8</span></div>
+</section>
+
+<!-- 8 PRIVACY + SCOPE -->
+<section class="page">
+  <div class="kicker">Build · privacy and scope</div>
+  <h2>Privacy enforced by the schema, not by policy.</h2>
+
+  <p class="lede">A promise in a document is a promise. A database constraint is a guarantee. Where we could make a rule structural,
+  we did.</p>
+
+  <table>
+    <tr><th>Promise</th><th>How it is enforced</th></tr>
+    <tr><td>Nothing is sent without a human</td><td>A constraint refuses any referral row marked sent without a release record</td></tr>
+    <tr><td>A merge can always be undone</td><td>Merges write membership rows; <strong>no data is ever rewritten</strong></td></tr>
+    <tr><td>A case cannot close with work outstanding</td><td>A trigger blocks closure while any referral is open</td></tr>
+    <tr><td>Her boundary is never evidence against her</td><td>"She sent them away" is forced to produce a refusal row, not a failed check</td></tr>
+    <tr><td>She cannot be enrolled by a blanket yes</td><td>Four consent rows per enrolment, counted by a trigger — "declined" and
+    "nobody asked" cannot be the same value</td></tr>
+    <tr><td>Withdrawal actually deletes</td><td>Content lives under a per-person key; destroying the key shreds it. <strong>The log
+    remembers that a decision was made, not what she said</strong></td></tr>
+  </table>
+
+  <h3>Consent, in four parts</h3>
+  <p>At enrolment she is asked for <strong>four separate yeses</strong> — sensors, messages, contacting family, a neighbour who might
+  knock. <strong>Three can be declined while she still takes part.</strong> She is told the actual numbers that would cause her family to
+  be contacted, and repeats the terms back before anything is fitted. Withdrawal has four doors: stop messaging · do not contact a named
+  person · <strong>pause</strong> · leave entirely.</p>
+
+  <div class="good">
+    <p><strong>Design test for the enrolment script:</strong> if a staff member cannot say the escalation rule out loud without
+    flinching, change the rule — not the script.</p>
+  </div>
+
+  <h3>What we are not building, and must never claim</h3>
+  <p><strong>Not a fall detector. Not a panic button. Not an emergency system.</strong> The clinical marker is the <em>long lie</em> —
+  on the floor over an hour, after which outcomes worsen sharply. But an older person alone is completely still for an hour many times a
+  day. <strong>The window that matters is shorter than the window of normal stillness, so no threshold exists.</strong> It is not a tuning
+  problem. Enhanced home care already does fall monitoring properly; we would be competing where we cannot win.</p>
+
+  <p>The one near-immediate rule we do keep: the toilet door opens, then <strong>no door anywhere for 45 minutes</strong>. The timer runs
+  <strong>in the node</strong>, because an hourly reporter would not notice for an hour. Describe it as a node-local rule. Never as fall
+  detection.</p>
+
+  <div class="folio"><span>Privacy and scope</span><span>9</span></div>
+</section>
+
+<!-- 9 THE SCORE -->
+<section class="page">
+  <div class="kicker">Build · the score</div>
+  <h2>Two axes, computed separately.</h2>
+
+  <p class="lede"><strong>Urgency</strong> is how bad it looks. <strong>Confidence</strong> is how much we trust our own reading.
+  Merging them is the error the two-axis model exists to prevent — and the problem statement asks for both.</p>
+
+  <h3>Urgency — a capped sum, deliberately unsophisticated</h3>
+  <pre style="font-family:Consolas,monospace;font-size:8pt;background:#F4F2EA;padding:3mm;margin-bottom:3mm;line-height:1.45">for each channel c:
+    severity_c = max(daily_severity, drift_severity)   # 0 · 0.35 · 0.70 · 1.00
+    if channel_blind(c): contribution_c = last_valid   # frozen, never zeroed
+    else:                contribution_c = cap_c * severity_c
+urgency = min(100, sum(contribution_c) + velocity_bonus)
+urgency = 100 if any hard_override fired</pre>
+
+  <table>
+    <tr><th>Channel</th><th class="num">Cap</th><th>Channel</th><th class="num">Cap</th></tr>
+    <tr><td>Toilet-door activity</td><td class="num">22</td><td>Environment — heat or damp</td><td class="num">15</td></tr>
+    <tr><td>Front-door activity</td><td class="num">20</td><td>Longest daytime gap</td><td class="num">12</td></tr>
+    <tr><td>Attendance at the centre</td><td class="num">20</td><td>Say/do contradiction</td><td class="num">12</td></tr>
+    <tr><td>Node C presence, no movement</td><td class="num">20</td><td>Unanswered check-in calls</td><td class="num">10</td></tr>
+    <tr><td>Befriender or staff concern</td><td class="num">15</td><td>Active window · admin signals</td><td class="num">8 · 8</td></tr>
+    <tr class="tot"><td colspan="3">Caps sum to 162, not 100 — <strong>so no single channel can reach high urgency alone</strong></td><td class="num">+10 velocity</td></tr>
+  </table>
+
+  
+
+  <h3>Confidence — five components, then hard caps</h3>
+  <pre style="font-family:Consolas,monospace;font-size:8pt;background:#F4F2EA;padding:3mm;margin-bottom:3mm;line-height:1.45">base = 100 * ( 0.20*coverage + 0.35*corroboration + 0.15*reliability
+             + 0.15*recency  + 0.15*consistency )
+confidence = min(base, cap_baseline, cap_liveness, cap_stale, cap_single_family)</pre>
+
+  <p><strong>Corroboration carries the most weight</strong>, and it counts <em>independent signal families</em>, not signals. There are
+  six: in-flat sensing · service and attendance records · human observation · her own words · administrative · family.
+  <strong>Both door sensors are the same family</strong> — one gateway, one radio link, one failure mode — so two weeks of sensor data is
+  one signal, not two.</p>
+
+  <div class="warn">
+    <p><strong>The uncomfortable consequence, and it is correct:</strong> a case built entirely on sensors can never satisfy the
+    two-independent-signals rule, however many sensors there are. <code>cap_single_family = 55</code> holds it below the dispatch line.
+    <strong>The hardware alone cannot authorise climbing past a refusal.</strong></p>
+  </div>
+
+  <table>
+    <tr><th>Cap</th><th class="num">Value</th><th>When</th></tr>
+    <tr><td><code>cap_baseline</code></td><td class="num">35 / 60</td><td>Baseline provisional (days 1–14) / maturing (15–56)</td></tr>
+    <tr><td><code>cap_liveness</code></td><td class="num">60</td><td>Any contributing channel has a late, silent or unreliable node</td></tr>
+    <tr><td><code>cap_single_family</code></td><td class="num">55</td><td>Only one signal family contributing</td></tr>
+  </table>
+
+  <p><strong>The grid:</strong> urgency ≥60 high, ≥30 medium; confidence ≥75 high, ≥50 medium. The cell decides the action, and the one that matters is <strong>high urgency with low confidence → verify, never dispatch</strong> — starting with the cheapest check, the node heartbeats. <strong>Every weight here is an estimate</strong>; there is no labelled data and no pilot. They are legible on purpose, so a coordinator can argue with the number.</p>
+
+  <div class="folio"><span>The score</span><span>10</span></div>
+</section>
+
+<!-- 10 TRACKING + REQUIREMENTS -->
+<section class="page">
+  <div class="kicker">Build · tracking to resolution</div>
+  <h2>PostgreSQL, not NoSQL — and why.</h2>
+
+  <p class="lede">The "agent" is not a long-running process watching someone. It is a <strong>state machine in a relational database</strong>, plus a worker that wakes every five minutes and acts on what is due.</p>
+
+  <table>
+    <tr><th>Why relational</th><th>What would break otherwise</th></tr>
+    <tr><td><strong>The contact budget is a windowed aggregate</strong> on the hot path before every send</td><td>SQL window functions do
+    it in one statement. Any other store re-implements them and gets the boundaries wrong</td></tr>
+    <tr><td><strong>Design rules become constraints</strong></td><td>A referral cannot be marked sent without a human release; a case
+    cannot close while a referral is open. In NoSQL these are hopes, not guarantees</td></tr>
+    <tr><td><strong>The two hardest queries are joins</strong></td><td>Finding candidate people near a block from a fuzzy description;
+    listing every open case with who is holding it up</td></tr>
+    <tr><td><strong>Node events are the exception</strong></td><td>High volume, low value individually — they go to a
+    <strong>TimescaleDB hypertable</strong>. Still Postgres, time-series optimised</td></tr>
+  </table>
+
+  <h3>What is actively tracked, and where it lives</h3>
+  <table>
+    <tr><th>Stream</th><th>Tables</th><th>How it is kept current</th></tr>
+    <tr><td><strong>Sensor data</strong></td><td><code>node_event</code> · <code>sensor_daily</code> · <code>node_health</code></td>
+    <td>Hourly packets land continuously; the nightly run rebuilds baselines and rescores</td></tr>
+    <tr><td><strong>Her responses</strong></td><td><code>contact_attempt</code> · <code>reply</code> · <code>reply_classification</code>
+    · <code>refusal</code></td><td>Webhook writes on arrival; Qwen classifies within seconds</td></tr>
+    <tr><td><strong>Volunteer check-ins</strong></td><td><code>knock_request</code> · <code>responder_assignment</code></td>
+    <td>Four outcomes, including <em>"she sent them away"</em> — which is forced to produce a refusal, not a failed check</td></tr>
+    <tr><td><strong>Referrals</strong></td><td><code>referral</code> · <code>referral_timer</code> · <code>organisation</code></td>
+    <td>States: drafted → sent → acknowledged → in progress → resolved</td></tr>
+    <tr><td><strong>The work queue</strong></td><td><code>due_actions</code></td><td><strong><code>fn-agent</code> works this table every
+    5 minutes.</strong> That is the whole agent loop</td></tr>
+  </table>
+
+  <div class="good">
+    <p><strong>How "tracked to resolution" is actually guaranteed:</strong> chasers fire at 4 h, 12 h and 7 days, and a database trigger
+    <strong>blocks a case from closing while any referral is still open.</strong> No cleaned flat with the water still off.</p>
+  </div>
+
+  <div class="folio"><span>Tracking to resolution</span><span>11</span></div>
+</section>
+
+<!-- 11 REQUIREMENTS -->
+<section class="page">
+  <div class="kicker">Build · against the brief</div>
+  <h2>What the problem statement asks for.</h2>
+
+  <p class="lede">Six requirements, stated in the brief. Five are designed in full. <strong>One is not, and it is the first one.</strong></p>
+  <table>
+    <tr><th>Required</th><th>Where it lives</th><th>Status</th></tr>
+    <tr><td><strong>1</strong> Reconcile sources &mdash; and recognise when reports are about the <em>same person</em></td><td>Six signal families; cluster-and-membership person matching; <code>unresolved_subject</code> for “the auntie on the seventh floor”</td><td><strong>Partly &mdash; see below</strong></td></tr>
+    <tr><td><strong>2</strong> Weigh urgency <em>and</em> uncertainty, and show why</td><td>Two axes, page 9. Ranked contributing signals on every card</td><td>Designed</td></tr>
+    <tr><td><strong>3</strong> Recommend a pathway &mdash; call, home visit or emergency response</td><td>The 3&times;3 grid and a ten-step verification ladder</td><td>Designed</td></tr>
+    <tr><td><strong>4</strong> Respect eligibility and capability</td><td><code>service_offering</code> &middot; <code>service_area</code>, matched before drafting</td><td>Designed</td></tr>
+    <tr><td><strong>5</strong> Coordinate across organisations and <em>split the work</em></td><td>Several referrals per case, each with its own state and timers</td><td>Designed</td></tr>
+    <tr><td><strong>6</strong> Track sent &rarr; acknowledged &rarr; resolved, escalate when stalled</td><td>Chasers at 4 h / 12 h / 7 d; closure trigger</td><td>Designed</td></tr>
+  </table>
+
+  <div class="warn">
+    <p><strong>The gap in requirement 1.</strong> The brief names “a neighbour’s message” and “a family member’s call” as sources. We rejected a neighbour app and weight such reports at zero, because they rarely arrive. <strong>Sound reasoning, but it does not meet the requirement.</strong> Fix: a number anyone can message or send a voice note to, parsed by Qwen, matched to a person, entering as human observation. Cheap to build, and it demonstrates exactly the multilingual agentic behaviour the rubric rewards.</p>
+  </div>
+
+  <div class="warn">
+    <p><strong>And every row says “designed”, none says “built”.</strong> The prototype is 25 marks, the agentic workflow 20. Design scores neither.</p>
+  </div>
+
+  <div class="folio"><span>Against the brief</span><span>12</span></div>
+</section>
+
+<!-- 12 BUILD ORDER -->
+<section class="page">
+  <div class="kicker">Build · order of work</div>
+  <h2>What to build, in which order.</h2>
+
+  <p class="lede">Software and hardware run as parallel tracks. The demo depends almost entirely on the software one.</p>
+
+  <table>
+    <tr><th>#</th><th>Software track</th><th>Why this order</th></tr>
+    <tr><td>1</td><td><strong>Synthetic data generator</strong></td><td>Nothing else can be tested without it, and
+    <strong>it is the only writer of senior records</strong> — there is no path to real personal data by construction</td></tr>
+    <tr><td>2</td><td><strong>Database schema</strong></td><td>Design rules become constraints here. Everything downstream assumes them</td></tr>
+    <tr><td>3</td><td><strong>fn-ingest + IoT Platform</strong></td><td>Prove an event can arrive and be stored. Fake the gateway with a
+    script publishing MQTT</td></tr>
+    <tr><td>4</td><td><strong>fn-score</strong></td><td>Baselines and the ranked queue. <strong>The core of the product</strong>, and it
+    is pure arithmetic over the generator's output</td></tr>
+    <tr><td>5</td><td><strong>Dashboard</strong></td><td>The first thing anybody can see. Makes everything above demonstrable</td></tr>
+    <tr><td>6</td><td><strong>WhatsApp + Qwen loop</strong></td><td>Start the Meta business verification <strong>now</strong> — it is the
+    long pole and blocks nothing else, so it can run in the background from day one</td></tr>
+    <tr><td>7</td><td><strong>Referral drafting + chasers</strong></td><td>The half nobody else does. Needs 1–5 working first</td></tr>
+  </table>
+
+  <table>
+    <tr><th>#</th><th>Hardware track</th><th>Note</th></tr>
+    <tr><td>1</td><td>Node firmware — count locally, sleep, hourly packet</td><td>Prove sleep current on the bench before anything else</td></tr>
+    <tr><td>2</td><td>Gateway — receive, de-dup, buffer, MQTT</td><td>ESP32-class. Not Linux, not containers</td></tr>
+    <tr><td>3</td><td>Battery measurement against an <strong>aged</strong> cell</td><td>Every figure we quote is currently calculated</td></tr>
+  </table>
+
+  <div class="warn">
+    <p><strong>Four decisions that block work.</strong> Acknowledge versus blind repeat. Confirming the gateway is a microcontroller and
+    fixing the costing. Backhaul type, who pays, and who grants HDB common-area permission. <strong>Under whose business entity the
+    WhatsApp API is registered</strong> — decide the fallback by mid-January.</p>
+  </div>
+
+  <h3>For the demo on 4 March</h3>
+  <p><strong>Live:</strong> an event arriving over MQTT, the scoring run producing a ranked queue, the dashboard showing reasons, a
+  WhatsApp message going out and a voice note coming back through Qwen, a referral drafted and released with one click.
+  <strong>Legitimately pre-seeded:</strong> ninety days of history, the cohort, the organisation directory. Compressing time is honest.
+  Faking a component is not.</p>
+
+  <div class="folio"><span>Order of work</span><span>13</span></div>
+</section>
+
+<!-- 10 CLOSE -->
+<section class="page">
+  <div class="kicker">What we do not know</div>
+  <h2>Six things, in the order they could kill this.</h2>
+
+  <ul>
+    <li><strong>Nobody in the sector has seen this.</strong> No centre, no coordinator, no AIC officer has reviewed a line. Every
+    procedure is a proposal.</li>
+    <li><strong>The enrolment conversation may be spoken over.</strong> Staff explain in English, a daughter translates, the daughter is
+    the interested party, and Auntie nods. We have no procedural fix.</li>
+    <li><strong>Nothing is built or measured.</strong> Battery life, cost and signal rankings are all calculated.</li>
+    <li><strong>433 MHz is unauthenticated.</strong> Forged packets are an open problem.</li>
+    <li><strong>Somebody must grant mains power, internet and permission</strong> for a box on an HDB common-area wall. A precondition,
+    not a line item.</li>
+    <li><strong>AIC could build this themselves.</strong> There is no moat. A working pilot is how you get adopted rather than copied.</li>
+  </ul>
+
+  <div class="pull">We don't catch the emergency. We catch the six months before it — and we do it without ever seeing her.</div>
+
+  <h3>The ask</h3>
+  <p>A pilot, not money. One operator, thirty flats, six months, and a coordinator willing to tell us which alerts wasted her time.
+  Every number in this document is a guess until somebody lets us check it against a real corridor.</p>
+
+  <figure style="margin-top:4mm">
+    <img src="file:///C:/Users/Chris%20Kevin%20Seelan/Gls/Hackathons/NYPxAlibaba%20Hackathon/deck-photos/02-woman-laughing-serving-lunch.jpg" alt="">
+  </figure>
+
+  <div class="folio"><span>Gotong — build brief</span><span>14</span></div>
+</section>
+
+</body>
+</html>

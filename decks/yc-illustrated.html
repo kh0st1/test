@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gotong — YC seed deck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Touvlo is not on Google Fonts. Poppins is one of the spec's named substitutes and is the only
+     one of them with a genuinely drawn italic (Hanken Grotesk / Figtree ship obliques), which the
+     bold/italic mixed headline — the style's primary signature — depends on. -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#FFF9F5;
+    --ink:#46526D;
+    --dark:#312114;
+    --s: 1;  /* set from the viewport on load and resize; 16:9, 1440x810 coordinate system */
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;background:#20242e;}
+  body{font-family:'Poppins',system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
+
+  .deck{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;}
+
+  /* 1440 x 810 coordinate system — every measurement in the spec maps 1pt = 1px. */
+  .slide{
+    position:absolute;width:1440px;height:810px;
+    background:var(--cream);color:var(--ink);
+    transform:scale(var(--s));transform-origin:center center;
+    overflow:hidden;display:none;
+  }
+  .slide.on{display:block;}
+
+  .slide > *{position:absolute;}
+
+  /* ---- type ---------------------------------------------------------- */
+  /* Legibility floor: 36px on this canvas = YC's 24pt floor x 1.5. Body 42-48px. */
+  .hl{line-height:1.0;letter-spacing:-0.012em;font-weight:400;white-space:nowrap;}
+  .hl b{font-weight:700;}
+  .hl i{font-style:italic;font-weight:400;letter-spacing:0.005em;}
+  .hl b i, .hl i b{font-weight:700;font-style:italic;}
+  .hl .ln{display:block;}
+
+  .body{font-size:44px;line-height:1.16;font-weight:400;}
+  .chip-label{font-size:48px;line-height:1.1;font-weight:700;}
+  .emph{font-size:48px;line-height:1.14;font-weight:700;font-style:italic;}
+  .note{font-size:36px;line-height:1.14;font-weight:400;}
+
+  /* ---- structure ------------------------------------------------------ */
+  .rule{height:1px;background:#000;opacity:.78;top:728px;}
+  .uline{height:1px;top:0;opacity:.95;}
+  .dot{width:16px;height:16px;border-radius:50%;}
+  .tick{width:4px;height:52px;}
+
+  /* logo: one fixed position on all ten slides (approved deviation 5) */
+  .logo{top:30px;right:81px;display:flex;align-items:center;gap:14px;}
+  .logo .house{width:30px;height:30px;}
+  .logo .wm{font-size:36px;line-height:1;font-weight:400;}
+
+  .fig{bottom:82px;}      /* feet land on the 728px floor rule */
+  .spark{pointer-events:none;}
+
+  /* ---- chrome --------------------------------------------------------- */
+  .counter{
+    position:fixed;right:18px;bottom:14px;z-index:5;
+    font-family:'Poppins',sans-serif;font-size:15px;letter-spacing:.14em;
+    color:#cfc7bf;opacity:.85;
+  }
+  .hint{
+    position:fixed;left:18px;bottom:14px;z-index:5;
+    font-family:'Poppins',sans-serif;font-size:13px;letter-spacing:.1em;
+    color:#cfc7bf;opacity:.45;
+  }
+
+  @media print{
+    @page{ size: 15in 8.4375in; margin:0; }
+    html,body{background:#fff;height:auto;}
+    .deck{position:static;display:block;overflow:visible;}
+    .slide{display:block !important;position:relative;transform:none;margin:0;
+           page-break-after:always;break-after:page;}
+    .slide:last-child{page-break-after:auto;break-after:auto;}
+    .counter,.hint{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="deck">
+
+<!-- =================================================================== 1 — TITLE
+     accent: mint #3EC79B   |  figure: yes (1 of 4 in the deck)  |  sparkle: 1
+=================================================================== -->
+<section class="slide on" data-accent="#3EC79B">
+  <div class="logo">
+    <svg class="house" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L29 13 H24 V28 H18 V19 H12 V28 H6 V13 H1 Z" fill="#3EC79B"/></svg>
+    <span class="wm">Gotong</span>
+  </div>
+
+  <!-- approved deviation 4: offset interlocking headline kept on slides 1, 6 and 10 only -->
+  <div class="hl" style="left:81px;top:110px;font-size:140px;">
+    <span class="ln" style="margin-left:0"><b>Help</b> <i>that</i></span>
+    <span class="ln" style="margin-left:104px">arrives</span>
+    <span class="ln" style="margin-left:240px"><b>unasked.</b></span>
+  </div>
+
+  <div class="body" style="left:81px;top:552px;width:900px;font-style:italic;">
+    We find the seniors who are sliding and stay on it until someone turns up.
+  </div>
+
+  <div class="note" style="left:81px;top:668px;width:1000px;">
+    Illustration: older woman walking home with bags.
+  </div>
+
+  <!-- approved deviation 2: at most one sparkle per slide, no pale blobs anywhere -->
+  <svg class="spark" style="left:980px;top:214px;width:40px;height:56px;" viewBox="0 0 40 56" aria-hidden="true"><path d="M20 0 C22 18 26 25 40 28 C26 31 22 38 20 56 C18 38 14 31 0 28 C14 25 18 18 20 0 Z" fill="#3EC79B"/></svg>
+
+  <!-- approved deviation 3: no type passes behind the figure — the headline stops at x=1040 -->
+  <div class="fig" style="left:1070px;">
+    <svg width="279" height="650" viewBox="0 0 300 700" aria-label="Flat vector silhouette of an older woman walking home carrying a bag" role="img">
+      <!-- simplified flat silhouette: solid fills, no outer contour stroke, no container,
+           no facial features, no fingers, no tapered interior linework -->
+      <path d="M152 296 L200 296 L206 668 L162 668 Z" fill="#8F7458"/>
+      <path d="M158 668 L208 668 L212 694 Q213 700 204 700 L152 700 Q145 700 149 692 Z" fill="#312114"/>
+      <path d="M100 296 L150 296 L142 668 L96 668 Z" fill="#A58B6B"/>
+      <path d="M90 668 L142 668 L144 694 Q144 700 136 700 L84 700 Q77 700 81 692 Z" fill="#312114"/>
+      <path d="M92 128 C110 112 190 110 208 128 L214 310 L86 310 Z" fill="#3EC79B"/>
+      <path d="M172 117 L208 128 L214 310 L172 310 Z" fill="#2E9E7A"/>
+      <rect x="136" y="94" width="30" height="28" fill="#E8A87C"/>
+      <path d="M106 86 C100 26 204 26 198 86 L198 42 L106 42 Z" fill="#FFFFFF"/>
+      <ellipse cx="152" cy="64" rx="38" ry="44" fill="#E8A87C"/>
+      <path d="M113 62 C110 16 194 16 191 62 C180 36 125 36 113 62 Z" fill="#FFFFFF"/>
+      <path d="M94 134 C74 180 70 240 82 286 L108 278 C98 236 102 184 116 146 Z" fill="#3EC79B"/>
+      <ellipse cx="92" cy="296" rx="17" ry="15" fill="#E8A87C"/>
+      <path d="M206 132 C222 178 220 236 210 282 L186 272 C196 232 194 180 184 144 Z" fill="#2E9E7A"/>
+      <ellipse cx="198" cy="292" rx="16" ry="14" fill="#E8A87C"/>
+      <path d="M66 314 C70 284 108 284 112 314 L102 314 C100 294 78 294 76 314 Z" fill="#CD7C44"/>
+      <rect x="46" y="312" width="80" height="94" rx="5" fill="#CD7C44"/>
+    </svg>
+  </div>
+
+  <!-- floor rule broken where the figure's feet land -->
+  <div class="rule" style="left:81px;width:1019px;"></div>
+  <div class="rule" style="left:1312px;width:47px;"></div>
+</section>
+
+
+<!-- =================================================================== 2 — PROBLEM
+     accent: coral #FF4B54  |  figure: no  |  sparkle: none (approved deviation 2)
+=================================================================== -->
+<section class="slide" data-accent="#FF4B54">
+  <div class="logo">
+    <svg class="house" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L29 13 H24 V28 H18 V19 H12 V28 H6 V13 H1 Z" fill="#FF4B54"/></svg>
+    <span class="wm">Gotong</span>
+  </div>
+
+  <!-- flush-left headline (approved deviation 4: interlocking kept only on 1, 6, 10) -->
+  <div class="hl" style="left:81px;top:130px;font-size:112px;">
+    <span class="ln"><b>Every day</b> looks</span>
+    <span class="ln"><i>like</i> <b>the last.</b></span>
+  </div>
+
+  <!-- accent vertical tick (the system's own micro-column marker) carries the slide's accent
+       here, since no sparkle and no figure are allowed on this slide -->
+  <div class="tick" style="left:81px;top:472px;background:#FF4B54;"></div>
+  <div class="body" style="left:129px;top:470px;width:1000px;">
+    A volunteer found a flat with no water, no power, and cardboard melted into the floor.
+  </div>
+
+  <div class="rule" style="left:81px;width:640px;"></div>
+  <div class="rule" style="left:760px;width:599px;"></div>
+</section>
+
+
+<!-- =================================================================== 3 — SOLUTION
+     accent: gold #E0C060   |  figure: yes (2 of 4)  |  sparkle: 1
+=================================================================== -->
+<section class="slide" data-accent="#E0C060">
+  <div class="logo">
+    <svg class="house" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L29 13 H24 V28 H18 V19 H12 V28 H6 V13 H1 Z" fill="#E0C060"/></svg>
+    <span class="wm">Gotong</span>
+  </div>
+
+  <div class="hl" style="left:81px;top:100px;font-size:112px;">
+    <span class="ln">We don't <b>stop</b></span>
+    <span class="ln"><i>at</i> <b>notify.</b></span>
+  </div>
+
+  <!-- production note sits beside the figure it describes, not in the left column, so the eye
+       path stays headline -> figure -> chips -->
+  <div class="note" style="left:640px;top:330px;width:420px;">
+    Illustration: older man greeting a neighbour.
+  </div>
+
+  <!-- three micro-columns as three steps. Columns widened from the spec's 150-200pt to 300px
+       because the body type is doubled for legibility; 14-22 chars per line is preserved. -->
+  <div class="dot" style="left:81px;top:464px;background:#E0C060;"></div>
+  <div class="chip-label" style="left:81px;top:500px;width:300px;">Notice</div>
+  <div class="body" style="left:81px;top:566px;width:300px;">Pull the signals together.</div>
+
+  <div class="dot" style="left:421px;top:464px;background:#E0C060;"></div>
+  <div class="chip-label" style="left:421px;top:500px;width:300px;">Ask</div>
+  <div class="body" style="left:421px;top:566px;width:300px;">Check with her, in her language.</div>
+
+  <div class="dot" style="left:761px;top:464px;background:#E0C060;"></div>
+  <div class="chip-label" style="left:761px;top:500px;width:300px;">Reach out</div>
+  <!-- exactly one chip per slide promoted to Bold Italic -->
+  <div class="emph" style="left:761px;top:566px;width:300px;font-size:44px;">Chase until someone turns up.</div>
+
+  <svg class="spark" style="left:1000px;top:150px;width:30px;height:42px;" viewBox="0 0 40 56" aria-hidden="true"><path d="M20 0 C22 18 26 25 40 28 C26 31 22 38 20 56 C18 38 14 31 0 28 C14 25 18 18 20 0 Z" fill="#E0C060"/></svg>
+
+  <div class="fig" style="left:1080px;">
+    <svg width="279" height="650" viewBox="0 0 300 700" aria-label="Flat vector silhouette of an older man mid-stride, raising a hand in greeting" role="img">
+      <path d="M152 292 L200 292 L206 668 L162 668 Z" fill="#35415C"/>
+      <path d="M158 668 L208 668 L212 694 Q213 700 204 700 L152 700 Q145 700 149 692 Z" fill="#312114"/>
+      <path d="M100 292 L150 292 L142 668 L96 668 Z" fill="#3F4D6B"/>
+      <path d="M90 668 L142 668 L144 694 Q144 700 136 700 L84 700 Q77 700 81 692 Z" fill="#312114"/>
+      <path d="M92 128 C110 112 190 110 208 128 L212 304 L88 304 Z" fill="#E0C060"/>
+      <path d="M172 117 L208 128 L212 304 L172 304 Z" fill="#C9A747"/>
+      <rect x="136" y="94" width="30" height="28" fill="#F0B48A"/>
+      <ellipse cx="152" cy="64" rx="38" ry="44" fill="#F0B48A"/>
+      <path d="M113 60 C112 18 192 18 191 60 C178 38 127 38 113 60 Z" fill="#FFFFFF"/>
+      <path d="M94 134 C78 180 76 236 86 282 L112 274 C104 232 106 182 118 146 Z" fill="#E0C060"/>
+      <ellipse cx="98" cy="292" rx="17" ry="15" fill="#F0B48A"/>
+      <path d="M204 132 C232 118 254 94 258 66 L232 54 C226 80 208 100 184 112 Z" fill="#C9A747"/>
+      <ellipse cx="246" cy="52" rx="18" ry="16" fill="#F0B48A"/>
+    </svg>
+  </div>
+
+  <div class="rule" style="left:81px;width:1019px;"></div>
+  <div class="rule" style="left:1322px;width:37px;"></div>
+</section>
+
+
+<!-- =================================================================== 4 — WHAT WE'VE BUILT
+     accent: cornflower #669CEE  |  figure: no  |  sparkle: 1
+     Replaces YC's first traction slide. Nothing here implies traction.
+=================================================================== -->
+<section class="slide" data-accent="#669CEE">
+  <div class="logo">
+    <svg class="house" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L29 13 H24 V28 H18 V19 H12 V28 H6 V13 H1 Z" fill="#669CEE"/></svg>
+    <span class="wm">Gotong</span>
+  </div>
+
+  <div class="hl" style="left:81px;top:100px;font-size:112px;">
+    <span class="ln">What we have</span>
+    <span class="ln"><b>built</b> <i>so far.</i></span>
+  </div>
+
+  <!-- BENT RULE (beyond the six approved deviations, flagged for the reviewer):
+       a prototype placeholder needs to read as "image goes here", and the source system has no
+       container of any kind. Rendered as four short accent corner ticks — a rotation of the
+       existing accent tick primitive — rather than a box, so no closed container is introduced. -->
+  <div class="tick" style="left:81px;top:390px;background:#669CEE;"></div>
+  <div class="uline" style="left:81px;top:390px;width:52px;background:#669CEE;"></div>
+  <div class="tick" style="left:837px;top:390px;background:#669CEE;"></div>
+  <div class="uline" style="left:789px;top:390px;width:52px;background:#669CEE;"></div>
+  <div class="tick" style="left:81px;top:618px;background:#669CEE;"></div>
+  <div class="uline" style="left:81px;top:669px;width:52px;background:#669CEE;"></div>
+  <div class="tick" style="left:837px;top:618px;background:#669CEE;"></div>
+  <div class="uline" style="left:789px;top:669px;width:52px;background:#669CEE;"></div>
+
+  <div class="body" style="left:141px;top:462px;width:660px;">
+    Placeholder — coordinator dashboard: the ranked queue, each case's signals listed.
+  </div>
+
+  <div class="emph" style="left:920px;top:420px;width:439px;">
+    A hackathon prototype. No users, no pilot, no revenue.
+  </div>
+
+  <svg class="spark" style="left:1180px;top:216px;width:40px;height:56px;" viewBox="0 0 40 56" aria-hidden="true"><path d="M20 0 C22 18 26 25 40 28 C26 31 22 38 20 56 C18 38 14 31 0 28 C14 25 18 18 20 0 Z" fill="#669CEE"/></svg>
+
+  <div class="rule" style="left:81px;width:720px;"></div>
+  <div class="rule" style="left:860px;width:499px;"></div>
+</section>
+
+
+<!-- =================================================================== 5 — WHAT WE'LL PROVE NEXT
+     accent: lilac #B07CE8  |  figure: no  |  sparkle: 1
+     Replaces YC's second traction slide. Milestones marked as not yet achieved, on the slide.
+=================================================================== -->
+<section class="slide" data-accent="#B07CE8">
+  <div class="logo">
+    <svg class="house" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L29 13 H24 V28 H18 V19 H12 V28 H6 V13 H1 Z" fill="#B07CE8"/></svg>
+    <span class="wm">Gotong</span>
+  </div>
+
+  <div class="hl" style="left:81px;top:96px;font-size:112px;">
+    <span class="ln">What we'll</span>
+    <span class="ln"><b>prove</b> <i>next.</i></span>
+  </div>
+
+  <div class="emph" style="left:81px;top:376px;width:1100px;">
+    None of this has happened yet.
+  </div>
+
+  <div class="chip-label" style="left:81px;top:466px;width:1100px;font-weight:400;">Ask one centre: rota, or need?</div>
+  <div class="uline" style="left:81px;top:534px;width:900px;background:#B07CE8;"></div>
+
+  <div class="chip-label" style="left:81px;top:562px;width:1100px;font-weight:400;">Score two years of existing notes.</div>
+  <div class="uline" style="left:81px;top:630px;width:900px;background:#B07CE8;"></div>
+
+  <div class="chip-label" style="left:81px;top:658px;width:1100px;font-weight:400;">One operator, one district, six months.</div>
+
+  <svg class="spark" style="left:1180px;top:170px;width:40px;height:56px;" viewBox="0 0 40 56" aria-hidden="true"><path d="M20 0 C22 18 26 25 40 28 C26 31 22 38 20 56 C18 38 14 31 0 28 C14 25 18 18 20 0 Z" fill="#B07CE8"/></svg>
+
+  <div class="rule" style="left:81px;width:900px;"></div>
+  <div class="rule" style="left:1040px;width:319px;"></div>
+</section>
+
+
+<!-- =================================================================== 6 — INSIGHT
+     accent: mint #68C19B  |  figure: no  |  sparkle: 1
+     The style's strongest native slide: one mixed-weight interlocking headline.
+=================================================================== -->
+<section class="slide" data-accent="#68C19B">
+  <div class="logo">
+    <svg class="house" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L29 13 H24 V28 H18 V19 H12 V28 H6 V13 H1 Z" fill="#68C19B"/></svg>
+    <span class="wm">Gotong</span>
+  </div>
+
+  <!-- approved deviation 4: interlocking kept here -->
+  <div class="hl" style="left:81px;top:120px;font-size:112px;">
+    <span class="ln" style="margin-left:0">We don't</span>
+    <span class="ln" style="margin-left:150px"><b>monitor</b> <i>her.</i></span>
+    <span class="ln" style="margin-left:60px">We</span>
+    <span class="ln" style="margin-left:232px"><b>represent</b> her.</span>
+  </div>
+
+  <div class="body" style="left:500px;top:600px;width:800px;">
+    The agent argues her case and chases whoever doesn't reply.
+  </div>
+
+  <svg class="spark" style="left:1240px;top:430px;width:40px;height:56px;" viewBox="0 0 40 56" aria-hidden="true"><path d="M20 0 C22 18 26 25 40 28 C26 31 22 38 20 56 C18 38 14 31 0 28 C14 25 18 18 20 0 Z" fill="#68C19B"/></svg>
+
+  <div class="rule" style="left:81px;width:460px;"></div>
+  <div class="rule" style="left:600px;width:759px;"></div>
+</section>
+
+
+<!-- =================================================================== 7 — BUSINESS MODEL
+     accent: coral #FF4B54  |  figure: no  |  sparkle: none (approved deviation 2)
+=================================================================== -->
+<section class="slide" data-accent="#FF4B54">
+  <div class="logo">
+    <svg class="house" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L29 13 H24 V28 H18 V19 H12 V28 H6 V13 H1 Z" fill="#FF4B54"/></svg>
+    <span class="wm">Gotong</span>
+  </div>
+
+  <div class="hl" style="left:81px;top:120px;font-size:120px;">
+    <span class="ln"><b>Who pays:</b> <i>the</i></span>
+    <span class="ln"><b>operator.</b></span>
+  </div>
+
+  <div class="body" style="left:81px;top:430px;width:900px;">
+    A multi-centre operator buys staff efficiency — same visits, better order, less phoning.
+  </div>
+
+  <!-- accent tick carries the slide's accent (no sparkle, no figure permitted here) -->
+  <div class="tick" style="left:500px;top:618px;background:#FF4B54;"></div>
+  <!-- the price sits at body scale, not in the 24-112pt dead zone the spec warns about -->
+  <div class="emph" style="left:548px;top:616px;width:811px;">
+    S$10 a senior a month. A hypothesis, not a quote.
+  </div>
+
+  <div class="rule" style="left:81px;width:380px;"></div>
+  <div class="rule" style="left:520px;width:839px;"></div>
+</section>
+
+
+<!-- =================================================================== 8 — MARKET
+     accent: gold #E0C060  |  figure: no  |  sparkle: none (approved deviation 2)
+     Hero numeral invented from the headline treatment (approved deviation 6). No chart.
+=================================================================== -->
+<section class="slide" data-accent="#E0C060">
+  <div class="logo">
+    <svg class="house" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L29 13 H24 V28 H18 V19 H12 V28 H6 V13 H1 Z" fill="#E0C060"/></svg>
+    <span class="wm">Gotong</span>
+  </div>
+
+  <div class="hl" style="left:81px;top:140px;font-size:160px;">
+    <span class="ln"><b>S$8m</b></span>
+    <span class="ln"><i>a year.</i></span>
+  </div>
+
+  <!-- accent hairline (the list-underline primitive) anchors the hero numeral and carries the
+       slide's accent, since no sparkle and no figure are permitted on this slide -->
+  <div class="uline" style="left:81px;top:478px;width:420px;background:#E0C060;"></div>
+  <div class="note" style="left:81px;top:520px;width:1120px;">
+    223 centres (April 2025, AAC 2.0 paper) × 300 seniors a centre × S$10 a month. Only the centre count is sourced; the rest is an estimate.
+  </div>
+
+  <div class="rule" style="left:81px;width:900px;"></div>
+  <div class="rule" style="left:1040px;width:319px;"></div>
+</section>
+
+
+<!-- =================================================================== 9 — TEAM
+     accent: cornflower #669CEE  |  figure: no  |  sparkle: 1
+     Text-only team row (spec §"team grid": safer than photographs, which are off-system).
+=================================================================== -->
+<section class="slide" data-accent="#669CEE">
+  <div class="logo">
+    <svg class="house" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L29 13 H24 V28 H18 V19 H12 V28 H6 V13 H1 Z" fill="#669CEE"/></svg>
+    <span class="wm">Gotong</span>
+  </div>
+
+  <div class="hl" style="left:81px;top:100px;font-size:112px;">
+    <span class="ln">An NYP <b>student</b></span>
+    <span class="ln"><i>team.</i></span>
+  </div>
+
+  <div class="dot" style="left:81px;top:404px;background:#669CEE;"></div>
+  <div class="emph" style="left:81px;top:440px;width:360px;">[TEAM NAME]</div>
+  <div class="body" style="left:81px;top:506px;width:360px;">[ROLE]</div>
+  <div class="body" style="left:81px;top:562px;width:360px;">[ONE PROOF]</div>
+
+  <div class="dot" style="left:481px;top:404px;background:#669CEE;"></div>
+  <div class="emph" style="left:481px;top:440px;width:360px;">[TEAM NAME]</div>
+  <div class="body" style="left:481px;top:506px;width:360px;">[ROLE]</div>
+  <div class="body" style="left:481px;top:562px;width:360px;">[ONE PROOF]</div>
+
+  <div class="dot" style="left:881px;top:404px;background:#669CEE;"></div>
+  <div class="emph" style="left:881px;top:440px;width:360px;">[TEAM NAME]</div>
+  <div class="body" style="left:881px;top:506px;width:360px;">[ROLE]</div>
+  <div class="body" style="left:881px;top:562px;width:360px;">[ONE PROOF]</div>
+
+  <div class="note" style="left:81px;top:646px;width:1100px;">
+    No credentials invented — the team fills these in.
+  </div>
+
+  <svg class="spark" style="left:1240px;top:150px;width:40px;height:56px;" viewBox="0 0 40 56" aria-hidden="true"><path d="M20 0 C22 18 26 25 40 28 C26 31 22 38 20 56 C18 38 14 31 0 28 C14 25 18 18 20 0 Z" fill="#669CEE"/></svg>
+
+  <div class="rule" style="left:81px;width:460px;"></div>
+  <div class="rule" style="left:600px;width:759px;"></div>
+</section>
+
+
+<!-- =================================================================== 10 — ASK
+     accent: lilac #B07CE8  |  figures: two (archetype E)  |  sparkle: none (approved deviation 2)
+     Hero numeral set as the headline (approved deviation 6).
+     FIGURE BUDGET REVISED FROM THREE TO FOUR BY THE MANAGER: the source's symmetric closing
+     bookend is restored here. Two mirrored figures at the outer edges frame the centred stack
+     rather than competing with the number, so "never beside a number" is not engaged.
+     This centred composition is the one permitted exception to the deck's otherwise
+     asymmetric, left-weighted layouts — exactly as the source does, and only on its closer.
+     Interlocking offset gives way to the source's centred stack on this slide; headline
+     leading stays at 1.00 so the lines still interlock vertically.
+     Floor rule is single and uninterrupted across the full width, as archetype E specifies.
+=================================================================== -->
+<section class="slide" data-accent="#B07CE8">
+  <div class="logo">
+    <svg class="house" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 L29 13 H24 V28 H18 V19 H12 V28 H6 V13 H1 Z" fill="#B07CE8"/></svg>
+    <span class="wm">Gotong</span>
+  </div>
+
+  <div class="hl" style="left:370px;top:90px;width:700px;font-size:112px;text-align:center;">
+    <span class="ln"><b>6 months</b></span>
+    <span class="ln"><i>with one</i></span>
+    <span class="ln"><b>operator.</b></span>
+  </div>
+
+  <div class="body" style="left:370px;top:470px;width:700px;text-align:center;">
+    No money. One district, their own records.
+  </div>
+
+  <div class="emph" style="left:370px;top:588px;width:700px;text-align:center;">
+    Rota, or ranked queue?
+  </div>
+
+  <div class="note" style="left:370px;top:666px;width:700px;text-align:center;">
+    Illustrations: two capable elders.
+  </div>
+
+  <!-- left figure: mirrored so she faces into the centred stack -->
+  <div class="fig" style="left:81px;transform:scaleX(-1);">
+    <svg width="274" height="650" viewBox="0 0 300 700" aria-label="Flat vector silhouette of an older woman walking with a bag" role="img">
+      <path d="M152 296 L200 296 L206 668 L162 668 Z" fill="#8F7458"/>
+      <path d="M158 668 L208 668 L212 694 Q213 700 204 700 L152 700 Q145 700 149 692 Z" fill="#312114"/>
+      <path d="M100 296 L150 296 L142 668 L96 668 Z" fill="#A58B6B"/>
+      <path d="M90 668 L142 668 L144 694 Q144 700 136 700 L84 700 Q77 700 81 692 Z" fill="#312114"/>
+      <path d="M92 128 C110 112 190 110 208 128 L214 310 L86 310 Z" fill="#B07CE8"/>
+      <path d="M172 117 L208 128 L214 310 L172 310 Z" fill="#9463C9"/>
+      <rect x="136" y="94" width="30" height="28" fill="#E8A87C"/>
+      <path d="M106 86 C100 26 204 26 198 86 L198 42 L106 42 Z" fill="#FFFFFF"/>
+      <ellipse cx="152" cy="64" rx="38" ry="44" fill="#E8A87C"/>
+      <path d="M113 62 C110 16 194 16 191 62 C180 36 125 36 113 62 Z" fill="#FFFFFF"/>
+      <path d="M94 134 C74 180 70 240 82 286 L108 278 C98 236 102 184 116 146 Z" fill="#B07CE8"/>
+      <ellipse cx="92" cy="296" rx="17" ry="15" fill="#E8A87C"/>
+      <path d="M206 132 C222 178 220 236 210 282 L186 272 C196 232 194 180 184 144 Z" fill="#9463C9"/>
+      <ellipse cx="198" cy="292" rx="16" ry="14" fill="#E8A87C"/>
+      <path d="M66 314 C70 284 108 284 112 314 L102 314 C100 294 78 294 76 314 Z" fill="#CD7C44"/>
+      <rect x="46" y="312" width="80" height="94" rx="5" fill="#CD7C44"/>
+    </svg>
+  </div>
+
+  <!-- right figure: mirrored so he faces into the centred stack -->
+  <div class="fig" style="left:1085px;transform:scaleX(-1);">
+    <svg width="274" height="650" viewBox="0 0 300 700" aria-label="Flat vector silhouette of an older man raising a hand in greeting" role="img">
+      <path d="M152 292 L200 292 L206 668 L162 668 Z" fill="#35415C"/>
+      <path d="M158 668 L208 668 L212 694 Q213 700 204 700 L152 700 Q145 700 149 692 Z" fill="#312114"/>
+      <path d="M100 292 L150 292 L142 668 L96 668 Z" fill="#3F4D6B"/>
+      <path d="M90 668 L142 668 L144 694 Q144 700 136 700 L84 700 Q77 700 81 692 Z" fill="#312114"/>
+      <path d="M92 128 C110 112 190 110 208 128 L212 304 L88 304 Z" fill="#B07CE8"/>
+      <path d="M172 117 L208 128 L212 304 L172 304 Z" fill="#9463C9"/>
+      <rect x="136" y="94" width="30" height="28" fill="#CD9A72"/>
+      <ellipse cx="152" cy="64" rx="38" ry="44" fill="#CD9A72"/>
+      <path d="M113 60 C112 18 192 18 191 60 C178 38 127 38 113 60 Z" fill="#FFFFFF"/>
+      <path d="M94 134 C78 180 76 236 86 282 L112 274 C104 232 106 182 118 146 Z" fill="#B07CE8"/>
+      <ellipse cx="98" cy="292" rx="17" ry="15" fill="#CD9A72"/>
+      <path d="M204 132 C232 118 254 94 258 66 L232 54 C226 80 208 100 184 112 Z" fill="#9463C9"/>
+      <ellipse cx="246" cy="52" rx="18" ry="16" fill="#CD9A72"/>
+    </svg>
+  </div>
+
+  <div class="rule" style="left:81px;width:1278px;"></div>
+</section>
+
+</div>
+
+<div class="counter" id="counter">01 / 10</div>
+<div class="hint">← → · PgUp PgDn</div>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var counter = document.getElementById('counter');
+  var i = 0;
+  function fit(){
+    var s = Math.min(window.innerWidth / 1440, window.innerHeight / 810);
+    document.documentElement.style.setProperty('--s', s);
+  }
+  window.addEventListener('resize', fit);
+  fit();
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function show(n){
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function(s, k){ s.classList.toggle('on', k === i); });
+    counter.textContent = pad(i + 1) + ' / ' + pad(slides.length);
+  }
+  document.addEventListener('keydown', function(e){
+    switch(e.key){
+      case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ':
+        show(i + 1); e.preventDefault(); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
+        show(i - 1); e.preventDefault(); break;
+      case 'Home': show(0); e.preventDefault(); break;
+      case 'End': show(slides.length - 1); e.preventDefault(); break;
+    }
+  });
+  show(0);
+})();
+</script>
+</body>
+</html>
