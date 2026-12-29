@@ -1,5 +1,9 @@
 # Sensor architecture v2 — liveness + environment
 
+> **SUPERSEDED.** This note was written in the cloud session without access to the
+> local design work. `report/FACTS.md` and `design/` are authoritative; where they
+> differ, they win. See `research/MASTER-REFERENCE.md` for the specific corrections.
+
 **Design note — 29 Dec 2026. Supersedes v1.**
 Requirements set by the team:
 1. **Is she alive** — ideally via breathing, eating, or toilet use

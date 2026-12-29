@@ -1,5 +1,9 @@
 # Risk scoring model
 
+> **SUPERSEDED.** This note was written in the cloud session without access to the
+> local design work. `report/FACTS.md` and `design/` are authoritative; where they
+> differ, they win. See `research/MASTER-REFERENCE.md` for the specific corrections.
+
 **29 Dec 2026**
 Requirements: produce **confidence** and **urgency** scores from sensors, visitor notes,
 WhatsApp replies and partner-organisation updates; detect **decline vs improvement**;

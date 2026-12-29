@@ -1,5 +1,9 @@
 # Architecture v3 — all-battery in the home, one gateway per block
 
+> **SUPERSEDED.** This note was written in the cloud session without access to the
+> local design work. `report/FACTS.md` and `design/` are authoritative; where they
+> differ, they win. See `research/MASTER-REFERENCE.md` for the specific corrections.
+
 **29 Dec 2026. Supersedes the hub design in `sensor-redesign.md` and `bom-at-scale.md`.**
 
 Two corrections from the team:
