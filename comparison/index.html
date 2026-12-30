@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gotong — four dashboard treatments compared</title>
+<meta name="claude:search" content="A side-by-side comparison of four visual treatments of the same care-operations dashboard, each rebuilt from identical data in a different reference style: a light Kanban board, a clinical sidebar layout, a dark operations console and a light telemetry console. Shows a rendered screenshot of each with verdicts on reference fidelity, design-principle survival, whether each added tab earns its place, and how each handles the operator's judgement.">
+<style>
+:root{color-scheme:light;--bg:#f7f7f6;--surf:#fff;--ink:#17181a;--ink2:#5f6368;--line:#e4e4e2;--rule:#d6d6d4;
+--good:#0f7a2e;--warn:#b7791f;--bad:#b3312f;--acc:#1f5f9e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c0d0f;--surf:#151719;--ink:#ececec;--ink2:#9aa0a6;--line:#262a2e;--rule:#333;--good:#52c06d;--warn:#e0a53c;--bad:#e06663;--acc:#6aa9e0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 22px 80px}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--ink2);font-size:14px;margin:0 0 30px}
+h2{font-size:17px;margin:40px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--rule)}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0 4px;background:var(--surf);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2);padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;vertical-align:bottom}
+td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:none}
+td:first-child{font-weight:600;white-space:nowrap}
+.v{font-weight:600}.v.y{color:var(--good)}.v.n{color:var(--bad)}.v.m{color:var(--warn)}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:16px 0}
+@media(max-width:860px){.shots{grid-template-columns:1fr}}
+figure{margin:0;background:var(--surf);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure img{width:100%;display:block;border-bottom:1px solid var(--line)}
+figcaption{padding:11px 13px;font-size:13px}
+figcaption b{display:block;font-size:14px;margin-bottom:3px}
+figcaption span{color:var(--ink2)}
+.note{background:var(--surf);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;padding:13px 15px;margin:14px 0;font-size:14px}
+.note b{display:block;margin-bottom:4px}
+blockquote{margin:10px 0;padding:0 0 0 14px;border-left:2px solid var(--rule);color:var(--ink2);font-style:italic}
+footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink2);line-height:1.65}
+.num{font-variant-numeric:tabular-nums}
+</style></head><body><div class="wrap">
+
+<h1>Four treatments of the same dashboard</h1>
+<p class="sub">Each built by a separate agent from identical <code>data.js</code> and <code>charts.js</code> — byte-identical, imported, never edited — in a different reference style. Reviewed against four criteria. All screenshots at 1280&nbsp;×&nbsp;900, rendered, not mocked.</p>
+
+<div class="shots">
+<figure><img src="kanban.png" alt="Light Kanban board with urgency columns and resident cards."><figcaption><b>Kanban — light SaaS board</b><span>Urgency as columns, saturation graded down the ladder. 6 destinations.</span></figcaption></figure>
+<figure><img src="medicore.png" alt="Light clinical dashboard with grouped sidebar and KPI cards."><figcaption><b>MediCore — clinical</b><span>Grouped sidebar, greeting header, KPI cards with denominators. 6 destinations.</span></figcaption></figure>
+<figure><img src="command.png" alt="Dark operations console with a block-and-floor stack schematic."><figcaption><b>Command — dark console</b><span>Block-and-floor stack schematic in place of a map. 7 destinations.</span></figcaption></figure>
+<figure><img src="telemetry.png" alt="Light telemetry console with metric fractions and a floor-strip panel."><figcaption><b>Telemetry — KEMETRA</b><span>Device-fleet framing, residents and equipment in labelled groups. 7 destinations.</span></figcaption></figure>
+</div>
+
+<h2>Verdicts</h2>
+<table><thead><tr><th>Criterion</th><th>Kanban</th><th>MediCore</th><th>Command</th><th>Telemetry</th></tr></thead><tbody>
+<tr><td>Reference fidelity</td><td class="v y">High</td><td class="v y">Highest</td><td class="v y">High</td><td class="v y">High</td></tr>
+<tr><td>Principles hold</td><td class="v y">Pass</td><td class="v y">Pass</td><td class="v y">Pass</td><td class="v y">Pass</td></tr>
+<tr><td>Added tabs earn place</td><td class="v m">2 of 3</td><td class="v m">2 of 3</td><td class="v y">3 of 3</td><td class="v y">3 of 3</td></tr>
+<tr><td>Judgement is the point</td><td class="v y">Strong</td><td class="v y">Strongest</td><td class="v y">Strong</td><td class="v y">Strong</td></tr>
+<tr><td>Console errors</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td>Overflow @1280/900</td><td>none</td><td>none</td><td>none</td><td>none</td></tr>
+<tr><td>Pronoun mismatches</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+</tbody></table>
+
+<h2>The standout decision in each</h2>
+<table><tbody>
+<tr><td>Kanban</td><td><b>Made the columns the urgency ladder</b> and graded saturation down it — red fill, amber, grey, light grey, dashed hairline. The reference gives its four columns equal weight, which destroys the preattentive channel. This reads the source correctly rather than copying it.</td></tr>
+<tr><td>MediCore</td><td><b>Kept the reference's dashed-bar form but changed its meaning.</b> The reference labels dashed bars a forecast; nothing in the data supports projection. It became “this week so far — 6 days of readings, not a projection,” with a footer saying Gotong does not forecast forward.</td></tr>
+<tr><td>Command</td><td><b>Deleted its own undo countdown.</b> It had built a ticking 10-second timer, then removed it: a running clock teaches an operator that seconds matter, when the agent has been working the case for days. Decisions are reversible without a clock.</td></tr>
+<tr><td>Telemetry</td><td><b>Replaced the map with real floors.</b> Six blocks as floor strips built from HDB unit numbers, so the critical resident at floor 8 sits visibly above the note that the lift is out. Legend: “Empty cell = no monitored flat on that floor, not an empty flat.”</td></tr>
+</tbody></table>
+
+<h2>Tabs: what every agent independently invented</h2>
+<p><b>All four built a “Visit round.”</b> None were told to. Each justified it the same way — it is the only view where the queue (who), the device list (what to carry) and the block note (how to get in) meet, and none of the existing four tabs can produce one. That convergence is the strongest evidence in this exercise that it is a real gap in the main build.</p>
+<table><thead><tr><th>Added tab</th><th>Built by</th><th>Verdict</th></tr></thead><tbody>
+<tr><td>Visit round</td><td>All four</td><td class="v y">Necessary — the operator's output artefact</td></tr>
+<tr><td>Case pipeline / outcomes</td><td>Kanban, MediCore</td><td class="v y">Necessary — a case arranged then gone quiet appears nowhere else</td></tr>
+<tr><td>Activity / shift log</td><td>Command, Telemetry</td><td class="v y">Necessary — the only defence against change blindness</td></tr>
+<tr><td>Alert / watch load</td><td>All four</td><td class="v m">Cut from two, kept in two — supervisory, not hour-to-hour</td></tr>
+</tbody></table>
+
+<h2>What they refused</h2>
+<p>Three of the four references are map-centric and the data holds no coordinates. <b>None of the four invented one.</b> In Singapore the address is the coordinate — <code>Blk 164 Petir Road #08-112</code> is a complete dispatch location — so two built schematics from real unit numbers and all four print block and unit on any card that ends with someone being sent somewhere.</p>
+<p>Command refused the most: no Emergency Mode, no dispatch-state pills, no running timers anywhere. Its reference family is built for a seconds-matter response loop this product has formally ruled out, and it took the visual language while refusing the urgency semantics.</p>
+
+<div class="note"><b>The sharpest thing anyone said</b>
+<blockquote>I had reasoned myself into it being “inside the vocabulary”, which it was, but vocabulary membership isn't the test — size × saturation is, and a 40px figure spends more of the preattentive budget than a status chip does regardless of which hue it borrows.</blockquote>
+<span style="color:var(--ink2);font-size:13px">— the telemetry agent, on why its large index figure had to go to plain ink. A sharper statement of the principle than the research note it came from.</span></div>
+
+<h2>If one has to be picked</h2>
+<p><b>MediCore</b> for a care operator. Its reference is the closest domain match, its decision card is the best human-in-the-loop work in the project, and a grouped sidebar absorbs destinations that a flat tab row cannot.</p>
+<p><b>Telemetry</b> if the pitch needs to show the device fleet, and <b>Command</b> if it needs to look like infrastructure. <b>Kanban</b> is the friendliest and the easiest to demo cold, but a board implies the operator can move cards, and here urgency is computed from the resident's own baseline — it is the one style whose core metaphor argues with the product.</p>
+
+<footer>Reviewed by rendering every view at 1280 and 900 in both polarities, reading the screenshots back, and measuring salience by area rather than judging it by eye. Three of the four agents found real bugs in their own work only by looking at it — including two CSS specificity faults and a flex container that let scrolled content escape its own background. All figures in all four dashboards are synthetic demonstration data.</footer>
+</div></body></html>
