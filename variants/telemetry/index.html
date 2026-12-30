@@ -100,6 +100,7 @@ function pron(name){
   return TITLE_P[t] || {s:'they',o:'them',p:'their'};
 }
 const cap = w => String(w).charAt(0).toUpperCase() + String(w).slice(1);
+const uncap = w => String(w).charAt(0).toLowerCase() + String(w).slice(1);
 const shortName = n => String(n||'').split(/\s+/).slice(0,2).join(' ');
 
 /* ---- inline icons (no webfonts, no images) ---- */
@@ -348,7 +349,7 @@ function schematic(){
         <span class="floors-axis" aria-hidden="true"><span>1</span><span></span><span></span><span>4</span><span></span><span></span><span></span><span>8</span><span></span><span></span><span></span><span>12</span></span>
         <span class="schem-gw">${ico('gateway','nav-ico')}
           <span class="gw-dot gw-dot--${esc(g.status||'offline')}"></span>
-          ${esc(g.id||'\u2014')} \u00b7 ${esc(g.statusLabel||'state unknown')} \u00b7 ${frac(g.nodesOnline, g.nodesTotal)} nodes</span>
+          <span class="sg-txt">${esc(g.id||'\u2014')} \u00b7 ${esc(g.statusLabel||'state unknown')} \u00b7 ${frac(g.nodesOnline, g.nodesTotal)} nodes</span></span>
         ${b.note ? `<span class="schem-note">${liftOut ? '\u26A0 ' : ''}${esc(b.note)}</span>` : ''}
       </button>`;
     }).join('');
@@ -374,10 +375,9 @@ function insightCard(){
   const todays = list.map(s => (s.declineIndex||[])[(s.declineIndex||[]).length-1]).filter(Number.isFinite);
   const hi = todays.length ? Math.max(...todays) : null;
   const lo = todays.length ? Math.min(...todays) : null;
-  const worsening = delta != null && delta > 0;
   const dirWords = delta == null ? 'direction unavailable'
-    : delta > 0 ? `worsening \u2014 up ${delta.toFixed(0)} points in 30 days`
-    : delta < 0 ? `improving \u2014 down ${Math.abs(delta).toFixed(0)} points in 30 days`
+    : delta > 0 ? `worsening \u2014 ${delta.toFixed(0)} points further into decline than 30 days ago`
+    : delta < 0 ? `improving \u2014 ${Math.abs(delta).toFixed(0)} points back from decline since 30 days ago`
     : 'level over 30 days';
   const age = META.dataFreshMinutes + elapsedMin();
 
@@ -392,7 +392,7 @@ function insightCard(){
         </span>
       </div>
       <div>
-        <div class="bigfig${worsening ? ' bigfig--serious' : ''}">
+        <div class="bigfig">
           <span class="bf-n num">${today == null ? '\u2014' : today.toFixed(0)}</span>
           <span class="bf-u">index</span>
         </div>
@@ -461,9 +461,9 @@ function viewOverview(){
   return `${keyMetrics()}
   <div class="ov-grid" style="margin-top:14px">
     <div>${schematic()}</div>
-    <div style="display:flex;flex-direction:column;gap:14px">${insightCard()}</div>
+    <div style="display:flex;flex-direction:column;gap:14px">${firstCard()}${casesCard()}${loadCard(true)}</div>
   </div>
-  <div class="ov-bottom" style="margin-top:14px">${firstCard()}${casesCard()}</div>
+  <div style="margin-top:14px">${insightCard()}</div>
   <p class="panel-note" style="margin-top:14px">This screen answers one question: <strong>is today normal, and where is the pressure?</strong>
     It does not rank anyone &mdash; that is the triage queue. Equipment figures sit here so you know how far to trust the rest,
     and they are drawn in grey on purpose: a sensor fault lowers confidence in a row, it never raises a resident&rsquo;s urgency.</p>`;
@@ -479,7 +479,7 @@ function viewTriage(){
                                                        : all.filter(s => s.urgency !== 'none');
   if (!rows.length) return `<p class="empty-state">Nothing in this filter.</p>`;
   return `<div class="tablewrap"><table class="dtable">
-    <colgroup><col style="width:19%"><col style="width:12%"><col style="width:12%"><col style="width:15%"><col style="width:14%"><col style="width:19%"><col style="width:9%"></colgroup>
+    <colgroup><col style="width:16%"><col style="width:14%"><col style="width:12%"><col style="width:16%"><col style="width:14%"><col style="width:19%"><col style="width:9%"></colgroup>
     <thead><tr>
       <th scope="col">Resident</th><th scope="col">Urgency</th><th scope="col">Confidence</th>
       <th scope="col">Trend</th><th scope="col">Agent</th><th scope="col">Why</th><th scope="col">Last contact</th>
@@ -497,7 +497,7 @@ function viewTriage(){
               ? `<div class="row-name" style="font-size:12px">${esc(s.agentCase.pathway)}</div><div class="row-sub">${esc(s.agentCase.stage)}${s.agentCase.outcome === 'stalled' ? ' \u00b7 <span class="is-stale">stalled</span>' : ''}</div>`
               : `<span class="muted">No open case</span>`}</td>
       <td class="cell-why">${esc(s.reason)}</td>
-      <td class="nowrap"><span class="muted${lastContactH(s) > 48 ? ' is-stale' : ''}" data-age-h="${s.lastContactHours}">${esc(agoWords(lastContactH(s)))}</span></td>
+      <td><span class="muted${lastContactH(s) > 48 ? ' is-stale' : ''}" data-age-h="${s.lastContactHours}">${esc(agoWords(lastContactH(s)))}</span></td>
     </tr>`).join('')}</tbody></table></div>
   <p class="panel-note" style="margin-top:12px">Ordered by urgency, then confidence. <strong>Urgency is time-criticality, not severity</strong> &mdash;
     someone at &ldquo;visit this week&rdquo; may be less well than someone at &ldquo;contact today&rdquo;, but has longer before it matters.
@@ -577,19 +577,19 @@ function agentBlindSpots(s){
   </div>`;
 }
 
-function decisionCard(s, withEvidenceLink){
+function decisionCard(s, withEvidenceLink, withHeader = true){
   const r = s.agentRequest;
   const choice = pending.get(String(s.id));
   const isApprove = o => /^approve\b/i.test(o);
   const isDecline = o => /^(decline|no|refuse|reject)\b/i.test(o);
-  return `<article class="decision decision--${s.urgency}" data-id="${s.id}" aria-labelledby="dec-h-${s.id}">
-    <div class="dec-head">
+  return `<article class="decision decision--${s.urgency}" data-id="${s.id}"${withHeader ? ` aria-labelledby="dec-h-${s.id}"` : ' aria-label="Decision"'}>
+    ${withHeader ? `<div class="dec-head">
       <h3 class="dec-name" id="dec-h-${s.id}">${esc(s.name)}</h3>
       ${badge(s)}
       ${casePill(s)}
     </div>
     <p style="margin-top:4px !important">${dispatchAddr(s)}</p>
-    <p class="dec-sub">Age ${s.age} \u00b7 ${esc(s.trendLabel30)} for ${s.weeksInTrend} week${s.weeksInTrend===1?'':'s'}</p>
+    <p class="dec-sub">Age ${s.age} \u00b7 ${esc(s.trendLabel30)} for ${s.weeksInTrend} week${s.weeksInTrend===1?'':'s'}</p>` : ''}
 
     ${agentWorkDone(s)}
 
@@ -676,9 +676,7 @@ function stopCard(s, n){
   const b = blockOf(s.block);
   const f = floorOf(s.unit);
   const liftOut = /lift/i.test(b.note || '');
-  const todo = s.agentRequest ? s.agentRequest.ask
-             : s.agentCase ? s.agentCase.lastStep
-             : 'Knock, check in, and note how things are.';
+  const todo = s.agentRequest ? s.agentRequest.ask : 'Knock, check in, and note how things are.';
   return `<div class="stop">
     <span class="stop-n">${n}</span>
     <div>
@@ -688,12 +686,13 @@ function stopCard(s, n){
         ${s.dataStale ? `<span class="is-stale">feed stale</span>` : ''}
       </div>
       <p class="stop-do"><strong>Do:</strong> ${esc(todo)}</p>
+      ${s.agentCase ? `<p class="stop-meta"><strong>Case:</strong> ${esc(s.agentCase.pathway)} \u00b7 ${esc(s.agentCase.lastStep)}</p>` : ''}
       <p class="stop-meta">${esc(s.reason)}</p>
       <p class="stop-meta">${cap(p.s)} was last in touch ${esc(agoWords(lastContactH(s)))}.
-        ${s.confidenceLimiter ? `Treat the ranking carefully &mdash; ${esc(s.confidenceLimiter.toLowerCase())}.` : ''}</p>
+        ${s.confidenceLimiter ? `Treat the ranking carefully &mdash; ${esc(uncap(s.confidenceLimiter))}.` : ''}</p>
       ${dev.length ? `<div class="bring"><span class="eyebrow">Bring</span>${dev.map(d =>
         `<span class="bring-tag">${ico('wrench','nav-ico')}${esc(d.node)}: ${esc(d.action)}</span>`).join('')}</div>` : ''}
-      ${liftOut && f && f >= 4 ? `<p class="access-note"><span aria-hidden="true">\u26A0</span> Access: ${esc(b.note)} Floor ${f} means the stairs.</p>` : ''}
+      ${liftOut && f && f >= 4 ? `<p class="access-note"><span aria-hidden="true">\u26A0</span> Access: floor ${f}, and ${esc(uncap(b.note))} Plan for the stairs.</p>` : ''}
     </div></div>`;
 }
 function viewRound(){
@@ -757,18 +756,11 @@ function logEvents(){
 }
 const NEW_WINDOW_H = 48;
 const eventAgeH = e => (NOW_REF - e.t)/36e5 + elapsedMin()/60;
-function viewLog(){
-  const all = logEvents();
-  const isNew = e => eventAgeH(e) <= NEW_WINDOW_H && !acked.has(e.key);
-  const rows = segState.log === 'new'  ? all.filter(isNew)
-             : segState.log === 'seen' ? all.filter(e => acked.has(e.key))
-             : all;
-
+function loadCard(compact){
   const load = META.alertLoadToday, typical = META.alertLoad14dAvg, budget = 12;
   const pct = Math.min(100, (load / budget) * 100);
   const tick = Math.min(100, (typical / budget) * 100);
-
-  const loadCard = `<div class="card">
+  return `<div class="card">
     <div class="card-head"><span><span class="ch-title">${ico('alert','nav-ico')} How noisy today is</span>
       <span class="ch-sub">If the queue is always loud, nobody reads it. Alarm load is a budget, not a by-product.</span></span></div>
     <div class="loadbar">
@@ -778,8 +770,17 @@ function viewLog(){
       <span class="muted">typical ${typical} (marked) \u00b7 manageable maximum ${budget} an operator-hour</span>
     </div>
     <p class="gw-meta" style="margin-top:8px">${load > typical ? 'Today is running above the fortnight&rsquo;s average.' : 'Today is at or below the fortnight&rsquo;s average.'}
-      The maximum quoted is a process-control benchmark the team adopted; it is borrowed, not measured for this service.</p>
+      The maximum quoted is a process-control benchmark the team adopted; it is borrowed, not measured for this service.${compact ? ' The full record is on the <strong>shift log</strong>.' : ''}</p>
   </div>`;
+}
+function viewLog(){
+  const all = logEvents();
+  const isNew = e => eventAgeH(e) <= NEW_WINDOW_H && !acked.has(e.key);
+  const rows = segState.log === 'new'  ? all.filter(isNew)
+             : segState.log === 'seen' ? all.filter(e => acked.has(e.key))
+             : all;
+
+  const loadcard = loadCard(false);
 
   const body = rows.length ? `<div class="card" style="margin-top:14px">
     <div class="card-head"><span><span class="ch-title">${ico('log','nav-ico')} ${esc(segState.log === 'new' ? 'New since you last looked' : segState.log === 'seen' ? 'Acknowledged' : 'Everything on record')}</span>
@@ -799,7 +800,7 @@ function viewLog(){
       ? 'Nothing new in the last 48 hours. Everything recent has been marked seen.'
       : segState.log === 'seen' ? 'You have not marked anything seen yet this shift.' : 'No recorded activity in this scope.'}</p>`;
 
-  return `${loadCard}${body}
+  return `${loadcard}${body}
   <p class="panel-note" style="margin-top:12px">A dashboard that repaints silently gets its changes missed. This is the written record of every move
     the system, the sensors, the agent, you and partner organisations have made, so a handover does not depend on anyone remembering.
     Marking something seen only changes what <em>you</em> see; it never closes a case.</p>`;
@@ -833,7 +834,10 @@ function fleetCards(){
     <div class="card">
       <div class="card-head"><span><span class="ch-title">Battery headroom</span>
         <span class="ch-sub">Last update ${esc(agoWords((META.dataFreshMinutes + elapsedMin())/60))} \u00b7 lowest first</span></span></div>
-      <div class="bigfig"><span class="bf-n num" style="font-size:30px">${frac(lowBatt, ds.length)}</span><span class="bf-u">under 15%</span></div>
+      <div class="bigfig"><span class="bf-n num" style="font-size:30px">${frac(lowBatt, ds.length)}</span><span class="bf-u">of the flagged sensors</span></div>
+      <p class="bigfig-sub">Under 15%. A node reports its battery only when it raises a flag, so this denominator is the
+        ${ds.length} sensor${ds.length === 1 ? '' : 's'} on the maintenance list &mdash; <strong>not</strong> the ${frac(tot, undefined)} nodes in the field.
+        Cells are rated for years, not days; there is no continuous battery feed to average.</p>
       <div class="statlist" style="margin-top:10px">${battRows || '<p class="muted">No sensors flagged in this scope.</p>'}</div>
     </div>
     <div class="card">
@@ -852,7 +856,7 @@ function viewDevices(){
   if (!ds.length) return `<p class="empty-state">No sensors need attention in this scope.</p>`;
   return `${fleetCards()}
   <div class="tablewrap" style="margin-top:14px"><table class="dtable">
-    <colgroup><col style="width:17%"><col style="width:15%"><col style="width:20%"><col style="width:19%"><col style="width:14%"><col style="width:15%"></colgroup>
+    <colgroup><col style="width:15%"><col style="width:12%"><col style="width:18%"><col style="width:16%"><col style="width:23%"><col style="width:16%"></colgroup>
     <thead><tr><th scope="col">Resident</th><th scope="col">Which sensor</th><th scope="col">State</th>
       <th scope="col">What we think it is</th><th scope="col">Condition</th><th scope="col">Do this</th></tr></thead>
     <tbody>${ds.map(d => `<tr class="row" data-id="${d.seniorId}" tabindex="0" aria-label="Open the record for ${esc(d.seniorName)}">
@@ -885,7 +889,7 @@ function viewBlocks(){
       <div class="block-name">${esc(b.name)}</div>
       <div class="block-sub">${b.seniorsEnrolled} enrolled \u00b7 <strong>${monitored(b.name)} with monitoring</strong></div>
       <div class="block-bars" role="img" aria-label="${esc(segs.map(([k,v]) => `${v} ${URG[k].word}`).join(', '))}">
-        ${segs.map(([k,v]) => `<i class="seg-${k}" style="flex:${v}"></i>`).join('')}</div>
+        ${segs.filter(([,v]) => v > 0).map(([k,v]) => `<i class="seg-${k}" style="flex:${v}"></i>`).join('')}</div>
       <div class="block-sub"><strong>${u.critical+u.high}</strong> need action \u00b7 ${u.medium} this week \u00b7 ${u.low+u.none} steady</div>
       <div class="block-sub" style="margin-top:6px">${esc(b.note)}</div>
       <div class="gw"><span class="gw-dot gw-dot--${esc(g.status||'offline')}" aria-hidden="true"></span>
@@ -924,7 +928,7 @@ function openSheet(id, opener){
       <p class="sheet-lede">${esc(s.reason)}</p>
       <p class="stop-meta">${cap(p.s)} was last in touch ${esc(agoWords(lastContactH(s)))}.</p>
 
-      ${s.agentRequest && !decisions.has(String(s.id)) ? `<div style="margin-top:16px">${decisionCard(s, false)}</div>` : ''}
+      ${s.agentRequest && !decisions.has(String(s.id)) ? `<div style="margin-top:16px">${decisionCard(s, false, false)}</div>` : ''}
       ${s.agentRequest && decisions.has(String(s.id)) ? `<p class="muted" style="margin-top:12px">Decision recorded: <strong>${esc(decisions.get(String(s.id)).choice)}</strong>${decisions.get(String(s.id)).note ? ` \u00b7 &ldquo;${esc(decisions.get(String(s.id)).note)}&rdquo;` : ''}</p>` : ''}
 
       <h3 class="sec-title">Why we are saying this</h3>
@@ -1057,15 +1061,14 @@ function renderHeader(){
   $('#opName').textContent = META.operatorName;
 
   const needAction = scoped().filter(s => s.urgency === 'critical' || s.urgency === 'high').length;
-  const now = new Date();
   $('#metastrip').innerHTML = [
     ['Sub-region', esc(META.subRegion)],
     ['Block', blockFilter ? esc(blockFilter) : 'All six'],
     ['Caseload', `${META.enrolled.toLocaleString()} enrolled \u00b7 ${scoped().length} with monitoring`],
     ['Needing action now', `<strong>${needAction}</strong> resident${needAction===1?'':'s'}`],
-    ['Shift clock', esc(now.toLocaleString('en-SG', {weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit', hour12:true}))]
+    ['Data as of', esc(META.asOf)]
   ].map(([k,v]) => `<span class="ms"><span class="ms-k">${k}</span><span class="ms-v">${v}</span></span>`).join('')
-   + `<span class="ms ms--grow"><span class="ms-k">Note</span><span class="ms-v">Synthetic demonstration data. The ranking is an aid to deciding who to see &mdash; it is not an assessment of anyone&rsquo;s health.</span></span>`;
+   + `<span class="ms ms--grow"><span class="ms-k">Note</span><span class="ms-v">Synthetic demo data. The ranking says who to see, not how unwell anyone is.</span></span>`;
 }
 
 /* ========================================================================

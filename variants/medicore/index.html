@@ -231,7 +231,6 @@ const NAV = [
     { id:'blocks',   label:'Blocks & gateways',     icon:'blocks',   title:'Blocks & gateways',      crumb:'Signal quality' }
   ]},
   { group:'OVERSIGHT', items:[
-    { id:'load',     label:'Alert load',            icon:'load',     title:'Alert load',             crumb:'Oversight', isNew:true },
     { id:'outcomes', label:'Case outcomes',  icon:'outcomes', title:'Decisions & outcomes',   crumb:'Oversight', isNew:true }
   ]}
 ];
@@ -569,14 +568,14 @@ function qcard(s){
   return `<div class="qcard${s.urgency==='critical' ? ' qcard--critical' : ''}${s.dataStale ? ' is-stale' : ''}"
        data-id="${esc(s.id)}" tabindex="0" role="button" aria-label="Open ${esc(s.name)}">
     <div class="qcard-top">
-      <span class="qcard-token num">${esc(s.id)}</span>
+      <span class="qcard-token num">${esc(s.unit)}</span>
       ${trendOne(s.trend30, s.trendLabel30, s.weeksInTrend, '')}
     </div>
     <div class="qcard-who">
       <span class="avatar avatar--sm" aria-hidden="true">${esc(initials(s.name))}</span>
       <span style="min-width:0">
         <span class="qcard-name">${esc(s.name)}</span>
-        <span class="qcard-sub">${esc(s.unit)} · ${esc(shortBlk(s.block))} · age ${s.age}</span>
+        <span class="qcard-sub">${esc(shortBlk(s.block))} · age ${s.age}</span>
       </span>
     </div>
     ${s.dataStale ? `<div>${staleFlag(s)}</div>` : ''}
@@ -681,10 +680,10 @@ function heroCard(s){
         ${badge(s)}
       </div>
       <div class="hero-main">
-        <span class="hero-token">${esc(s.id)}</span>
+        <span class="hero-token">${esc(s.unit)}</span>
         <span class="hero-who">
           <span class="hero-name">${esc(s.name)}</span>
-          <span class="hero-meta">${esc(s.unit)} · ${esc(s.block)} · age ${s.age}</span>
+          <span class="hero-meta">${esc(s.block)} · age ${s.age}</span>
           <span class="hero-meta">${conf(s)} · last contact ${esc(agoWords(contactH(s)))}</span>
         </span>
       </div>
@@ -742,6 +741,10 @@ const ack = id => { seen.set(String(id), Date.now()); render(); };
    the reason. Approve needs no panel — weight and legibility, not friction. */
 let notePending = null;
 
+/* Every re-render rewrites the view, so the disclosure's state has to be held
+   here or it would snap shut under the operator each time a card changed. */
+let whyOpen = false;
+
 function alreadyDone(s, n = 3){
   const h = (s.agentHistory || []).filter(x => !/^operator$/i.test(x.actor)).slice(0, n);
   return `<ol class="dc-steps">${h.map(x => `<li>
@@ -759,6 +762,7 @@ function decideCard(s, opts = {}){
   const was  = seen.get(String(s.id));
 
   const cannotSee = [];
+  if (!s.confidenceLimiter) cannotSee.push(`Nothing is holding the score down — the baseline is mature and every sensor in the flat is reporting.`);
   cannotSee.push(`Last heard from ${p.o === 'them' ? 'them' : p.o} <strong>${esc(agoWords(contactH(s)))}</strong>.`);
   if (blk.note) cannotSee.push(`<strong>${esc(shortBlk(s.block))}:</strong> ${esc(blk.note)}`);
   if (gw.status === 'degraded') cannotSee.push(`<strong>${esc(gw.id)} is degraded.</strong> ${esc(gw.note)}`);
@@ -793,16 +797,16 @@ function decideCard(s, opts = {}){
         You have ten seconds to take it back.
       </p>`;
 
-  return `<article class="decide-card${opts.hero ? ' dc--hero' : ''}${was ? ' is-seen' : ''}" data-id="${esc(s.id)}">
-    <header class="dc-head">
-      ${opts.hero ? `<span class="hero-token">${esc(s.id)}</span>` : `<span class="avatar avatar--sm" aria-hidden="true">${esc(initials(s.name))}</span>`}
+  return `<article class="decide-card${opts.hero ? ' dc--hero' : ''}${was ? ' is-seen' : ''}${opts.bare ? ' dc--bare' : ''}" data-id="${esc(s.id)}">
+    ${opts.bare ? '' : `<header class="dc-head">
+      ${opts.hero ? `<span class="hero-token">${esc(s.unit)}</span>` : `<span class="avatar avatar--sm" aria-hidden="true">${esc(initials(s.name))}</span>`}
       <span class="dc-who">
         <span class="dc-name">${esc(s.name)}</span>
-        <span class="dc-where">${ico('home')} ${esc(s.unit)} · ${esc(s.block)}</span>
+        <span class="dc-where">${ico('home')}${opts.hero ? '' : ` ${esc(s.unit)} ·`} ${esc(s.block)}</span>
       </span>
       ${badge(s)}
       ${was ? `<span class="count-pill">Seen ${esc(agoWords((Date.now()-was)/36e5))}</span>` : ''}
-    </header>
+    </header>`}
 
     <div class="dc-bands">
       <section class="dc-band">
@@ -838,7 +842,7 @@ function decideCard(s, opts = {}){
 /* The sheet shows the same card, so the confidence line sits at the point of
    commitment wherever the operator happens to be standing. */
 function askBlock(s, withEvidenceLink){
-  return decideCard(s) + (withEvidenceLink
+  return decideCard(s, { bare: !withEvidenceLink }) + (withEvidenceLink
     ? `<p style="margin-top:8px !important"><button type="button" class="btn btn--link" data-open="${esc(s.id)}">See the evidence</button></p>` : '');
 }
 
@@ -857,7 +861,9 @@ function viewAsks(){
       <div class="greet-sub">The agent watches, talks to residents and drafts the referral. You decide what gets filed in the centre's name.</div>
     </div></div>
 
-    <div class="why-you">
+    <details class="why-you-wrap"${whyOpen ? ' open' : ''}>
+      <summary class="why-you-sum">${ico('info')} Why this screen needs a person</summary>
+      <div class="why-you">
       <div class="why-item"><div class="why-lab">${ico('people')} It is your signature</div>
         <p>The centre is the data controller and signs the data-sharing agreement. A referral goes to a partner
         organisation in <strong>${esc(META.subRegion)} AAC</strong>'s name, so a person at the centre signs it.</p></div>
@@ -867,7 +873,8 @@ function viewAsks(){
       <div class="why-item"><div class="why-lab">${ico('load')} Your calls are the only scoreboard</div>
         <p>Approve, change and decline are the single record of whether the ranking is any good. When you change
         something, say why — that sentence is worth more than the rest of the page.</p></div>
-    </div>`;
+      </div>
+    </details>`;
 
   if (!open.length && !done.length) return head + `<p class="empty-state">The agent is handling every open case on its own.</p>`;
 
@@ -959,129 +966,6 @@ function viewRound(){
     The order is by urgency within each block, not by walking distance — Gotong does not hold a floor plan, so it will
     not pretend to optimise a route. Lift and access notes come from the block record and are shown before you set off.
   </p>`;
-}
-
-/* =========================================================== ALERT LOAD
-   NEW. Question: "how noisy is today, is the alarm budget holding, and is the
-   priority mix still a pyramid?" (#8, #9, #11, #16) */
-function viewLoad(){
-  const tiers = ['critical','high','medium','low'];
-  const counts = Object.fromEntries(tiers.map(t => [t, SENIORS.filter(s => s.urgency === t).length]));
-  const total = tiers.reduce((a,t) => a + counts[t], 0) || 1;
-  const target = { critical:5, high:15, medium:30, low:50 };
-  const names  = { critical:'Dispatch now', high:'Contact today', medium:'Visit this week', low:'Next review' };
-  const fill   = { critical:'var(--critical)', high:'var(--serious)', medium:'var(--warning)', low:'var(--axis)' };
-  const up = META.alertLoadToday - META.alertLoad14dAvg;
-
-  const blockRows = [...BLOCKS].map(b => ({
-    name:b.name, alerts:b.byUrgency.critical + b.byUrgency.high + b.byUrgency.medium, enrolled:b.seniorsEnrolled,
-    gw: GATEWAYS.find(g => g.block === b.name) || {}
-  })).sort((a,b) => b.alerts - a.alerts);
-  const maxA = Math.max(...blockRows.map(r => r.alerts), 1);
-
-  return `<div class="page-head"><div>
-      <div class="greeting" style="font-size:19px">How noisy is today</div>
-      <div class="greet-sub">An alarm nobody can act on is noise with a colour. This page watches the rate, not the residents.</div>
-    </div></div>
-
-  <div class="kpis">
-    <section class="card kpi">
-      <span class="kpi-top"><span class="kpi-ico" aria-hidden="true">${ico('bell')}</span><span class="kpi-lab">Alerts raised today</span></span>
-      <span class="kpi-row"><span class="kpi-val num">${META.alertLoadToday}</span><span class="kpi-den">/ ${META.alertLoad14dAvg} typical day</span></span>
-      <span class="kpi-delta ${up > 0 ? 'd-warn' : 'd-good'}"><span class="glyph" aria-hidden="true">${up > 0 ? '▲' : '▼'}</span>${Math.abs(up).toFixed(1)} ${up > 0 ? 'above' : 'below'} the 14-day average</span>
-    </section>
-    <section class="card kpi">
-      <span class="kpi-top"><span class="kpi-ico" aria-hidden="true">${ico('people')}</span><span class="kpi-lab">Against one operator's ceiling</span></span>
-      <span class="kpi-row"><span class="kpi-val num">${Math.round(META.alertLoadToday/150*100)}</span><span class="kpi-den">% of ~150 a day</span></span>
-      <span class="kpi-delta d-good"><span class="glyph" aria-hidden="true">●</span>Well inside what one person can hold</span>
-    </section>
-    <section class="card kpi">
-      <span class="kpi-top"><span class="kpi-ico" aria-hidden="true">${ico('decide')}</span><span class="kpi-lab">Alerts you can act on</span></span>
-      <span class="kpi-row"><span class="kpi-val num">${SENIORS.filter(openAsk).length}</span><span class="kpi-den">of ${total} in the queue</span></span>
-      <span class="kpi-delta"><span class="glyph" aria-hidden="true">▬</span>The rest are context, waiting on nothing from you</span>
-    </section>
-    <section class="card kpi kpi--quiet">
-      <span class="kpi-top"><span class="kpi-ico" aria-hidden="true">${ico('sensor')}</span><span class="kpi-lab">Grouped sensor events</span></span>
-      <span class="kpi-row"><span class="kpi-val num">${GATEWAYS.filter(g => g.nodesOnline < g.nodesTotal).length}</span><span class="kpi-den">gateway events</span></span>
-      <span class="kpi-delta"><span class="glyph" aria-hidden="true">▬</span>${GATEWAYS.reduce((a,g)=>a+(g.nodesTotal-g.nodesOnline),0)} offline nodes reported as ${GATEWAYS.filter(g => g.nodesOnline < g.nodesTotal).length} events, not one each</span>
-    </section>
-  </div>
-
-  <div class="ov-grid">
-    <div class="ov-left">
-      <section class="card">
-        <div class="card-head"><div>
-          <div class="card-title">Is the priority mix still a pyramid?</div>
-          <div class="card-sub">Share of the ${total} residents currently carrying an urgency. The marker is the shape alarm-management guidance recommends.</div>
-        </div></div>
-        <div class="pyramid">${tiers.map(t => {
-          const pct = counts[t] / total * 100;
-          return `<div class="pyr-row">
-            <span class="pyr-lab">${dot(t)} ${esc(names[t])}</span>
-            <span class="pyr-track">
-              <span class="pyr-fill" style="width:${pct.toFixed(1)}%;background:${fill[t]}"></span>
-              <span class="pyr-target" style="left:${target[t]}%" title="Guideline ${target[t]}%"></span>
-            </span>
-            <span class="pyr-fig num">${counts[t]} · ${pct.toFixed(0)}% <span class="muted">(aim ${target[t]}%)</span></span>
-          </div>`;}).join('')}</div>
-        <p class="card-foot">
-          Four tiers, which is the most any alarm standard allows. If a third of the queue turns red, red has stopped
-          meaning anything — the shape above is the early warning for that, and today it still narrows at the top.
-        </p>
-      </section>
-
-      <section class="card">
-        <div class="card-head"><div>
-          <div class="card-title">Where the load comes from</div>
-          <div class="card-sub">Alerts per block across everyone enrolled, with the gateway that feeds them</div>
-        </div></div>
-        <div style="margin-top:10px">${blockRows.map(r => `<div class="cap-row">
-          <span class="cap-name">${esc(shortBlk(r.name))}
-            <span class="muted" style="font-size:11px">· ${esc(r.gw.statusLabel || 'unknown')}</span></span>
-          <span class="cap-fig num"><b>${r.alerts}</b> / ${r.enrolled} enrolled</span>
-          <span class="cap-track" role="img" aria-label="${r.alerts} alerts of ${r.enrolled} enrolled">
-            <i style="flex:${r.alerts};background:var(--series-1)"></i>
-            <i style="flex:${Math.max(0, maxA - r.alerts)};background:transparent"></i>
-          </span></div>`).join('')}</div>
-        <p class="card-foot">A gateway that drops takes its whole block with it. Those are reported once per block, never once per node — fifty silent flats are one event here.</p>
-      </section>
-    </div>
-
-    <div class="ov-rail">
-      <section class="callout">
-        <span class="callout-ring" aria-hidden="true"></span>
-        <div style="min-width:0">
-          <div class="callout-lab">What this page is for</div>
-          <p class="callout-body">Alarm fatigue is the way products like this die. If the rate climbs or the pyramid
-          flattens, the fix is tuning the thresholds — not asking the operator to try harder.</p>
-        </div>
-      </section>
-      <section class="card">
-        <div class="card-head"><div class="card-title">Today's budget</div></div>
-        <div class="budget" style="margin-top:8px">
-          <span class="budget-val num">${META.alertLoadToday}</span>
-          <span class="muted">raised · <strong>${SENIORS.filter(openAsk).length}</strong> still waiting on a person</span>
-        </div>
-        <p class="card-foot">
-          Published guidance puts about six alerts an operator-hour at the edge of comfortable and twelve at the
-          manageable maximum. Those figures come from process control, carried over by analogy — treat them as a
-          budget to design against, not a measured limit for this product.
-        </p>
-      </section>
-      <section class="card">
-        <div class="card-head"><div class="card-title">Confidence held back</div>
-          <span class="count-pill num">${SENIORS.filter(s=>s.confidenceLimiter).length}</span></div>
-        <div class="attn" style="margin-top:6px">${SENIORS.filter(s=>s.confidenceLimiter).map(s=>`
-          <button class="attn-row" type="button" data-open="${esc(s.id)}">
-            <span class="attn-ico" aria-hidden="true">${ico('sensor')}</span>
-            <span class="attn-txt"><span class="attn-title">${esc(s.name)}</span>
-              <span class="attn-sub">${esc(s.confidenceLimiter)}</span></span>
-            <span class="attn-at num">${s.confidence}%</span>
-          </button>`).join('')}</div>
-        <p class="card-foot">A weak signal lowers how far to trust a row. It never raises how urgent the row is.</p>
-      </section>
-    </div>
-  </div>`;
 }
 
 /* ===================================================== DECISIONS & OUTCOMES
@@ -1280,7 +1164,7 @@ function openSheet(id, opener){
       <div class="pipeline">${s.agentCase.stages.map((st,i) =>
         `<span class="pipe-step ${i < s.agentCase.stageIndex ? 'is-done' : i === s.agentCase.stageIndex ? 'is-now' : ''}">${esc(st)}</span>`
       ).join('')}</div>
-      <p class="muted" style="margin-top:8px !important;font-size:12px">Opened ${esc(s.agentCase.opened)} · last step ${esc(s.agentCase.lastStep)}${s.agentCase.outcome ? ` · <strong>${esc(s.agentCase.outcome)}</strong>` : ''}</p>` : ''}
+      <p class="muted" style="margin-top:8px !important;font-size:12px">Opened ${esc(s.agentCase.opened)} · last step: ${esc(s.agentCase.lastStep)}${s.agentCase.outcome ? ` · <strong>${esc(s.agentCase.outcome)}</strong>` : ''}</p>` : ''}
 
       <h3 class="sec-title">Overall direction — 90 days, with this month marked</h3>
       <div class="chart-card">${declineIndexChart(s.declineIndex, { higherIsWorse: true })}
@@ -1316,6 +1200,7 @@ function openSheet(id, opener){
   $('#sheetCard').scrollTop = 0;
   $('#sheet').scrollTop = 0;
   $('.shell').inert = true;
+  document.documentElement.style.overflow = 'hidden';   // the page behind stays put
   $('#sheetClose').onclick = closeSheet;
   $('#sheetClose').focus();
 }
@@ -1324,6 +1209,7 @@ function closeSheet(){
   openId = null;
   $('#sheet').hidden = true;
   $('.shell').inert = false;
+  document.documentElement.style.overflow = '';
   if (lastOpener && lastOpener.isConnected) lastOpener.focus();
   lastOpener = null;
 }
@@ -1362,7 +1248,6 @@ function render(){
     : view==='round'    ? viewRound()
     : view==='devices'  ? viewDevices()
     : view==='blocks'   ? viewBlocks()
-    : view==='load'     ? viewLoad()
     :                     viewOutcomes();
 
   wire();
@@ -1402,6 +1287,8 @@ function wire(){
   }));
   const ts = $('#toggleSteady'), ts2 = $('#toggleSteady2');
   [ts, ts2].forEach(b => b && b.addEventListener('click', () => { showSteady = !showSteady; render(); }));
+  const why = $('.why-you-wrap');
+  if (why) why.addEventListener('toggle', () => { whyOpen = why.open; });
   const cq = $('#clearQuery');
   if (cq) cq.addEventListener('click', () => { query = ''; $('#q').value = ''; render(); });
   const ex = $('#exportBtn');
@@ -1487,8 +1374,11 @@ try { const t = localStorage.getItem('gotong-theme'); if (t) applyTheme(t);
 
 $('#orgBtn').addEventListener('click', () => go('blocks'));
 $('#userBtn').addEventListener('click', () => go('outcomes'));
-$('#bellBtn').addEventListener('click', () => go('load'));
-$('#bellBtn').setAttribute('aria-label', `${META.alertLoadToday} alerts raised today — open alert load`);
+/* Today's alert rate lives on the Overview, under the first card. The bell
+   goes where the alerts themselves are. */
+$('#bellBtn').addEventListener('click', () => go('queue'));
+$('#bellBtn').setAttribute('aria-label',
+  `${META.alertLoadToday} alerts raised today against ${META.alertLoad14dAvg} on a typical day — open the visit queue`);
 
 render();
 
