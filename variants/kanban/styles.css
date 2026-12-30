@@ -21,7 +21,7 @@
   /* closed status vocabulary — identical hues in both modes */
   --critical:#c42f30; --critical-fill:#c42f30; --on-critical:#ffffff;
   --critical-tint:#fdf0f0; --critical-edge:#f3d6d6;
-  --warning:#8a5a00; --warning-tint:#fdf5e6; --warning-edge:#f0e3c7;
+  --warning:#8a5a00; --warning-tint:#fdf5e6; --warning-edge:#f0e3c7; --warning-bar:#dca93f;
   --good:#0a7238; --good-tint:#edf7f0; --good-edge:#d5e9dc;
   --neutral-tint:#f1f1f5; --neutral-edge:#e5e5ec;
 
@@ -43,7 +43,7 @@
     --series-1:#5b96e8; --band:#1d3356;
     --critical:#e2706f; --critical-fill:#b43637; --on-critical:#ffffff;
     --critical-tint:#2a1819; --critical-edge:#4a2727;
-    --warning:#dba54a; --warning-tint:#2a2217; --warning-edge:#463a24;
+    --warning:#dba54a; --warning-tint:#2a2217; --warning-edge:#463a24; --warning-bar:#b8862f; --warning-bar:#b8862f;
     --good:#58bd7d; --good-tint:#16251c; --good-edge:#264134;
     --neutral-tint:#22222a; --neutral-edge:#30303a;
     --accent:#a48dff; --accent-ink:#17171d; --accent-soft:#241f3b; --accent-edge:#39316a;
@@ -199,7 +199,7 @@
 .metrics{
   margin:12px 20px 14px;background:var(--surface-1);border:var(--hair) solid var(--border);
   border-radius:var(--radius);box-shadow:var(--shadow-card);
-  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));overflow:hidden;
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:hidden;
 }
 .metric{padding:13px 16px;border-left:var(--hair) solid var(--rule);min-width:0;}
 .metric:first-child{border-left:0;}
@@ -207,7 +207,7 @@
   letter-spacing:.005em;min-width:0;}
 .metric-top span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .metric-val{font-size:26px;font-weight:680;letter-spacing:-.02em;line-height:1.2;margin-top:3px;}
-.metric-note{font-size:11px;color:var(--text-faint);line-height:1.35;}
+.metric-note{font-size:11px;color:var(--text-faint);line-height:1.35;min-height:2.7em;}
 .i-critical{color:var(--critical);}
 .i-warning{color:var(--warning);}
 .i-good{color:var(--good);}
@@ -243,6 +243,8 @@
   gap:12px;align-items:start;overflow-x:auto;padding-bottom:6px;
 }
 .board--pipeline{grid-auto-columns:minmax(148px,1fr);gap:9px;}
+.board--pipeline .col-head>.ico{display:none;}
+.board--pipeline .col-head{padding:9px 9px;}
 .board--devices{grid-auto-columns:minmax(260px,1fr);}
 .col{min-width:0;display:flex;flex-direction:column;gap:10px;}
 .col-head{
@@ -291,17 +293,23 @@
 .kcard-sub{font-size:11px;color:var(--text-faint);line-height:1.35;margin-top:-4px;}
 .kebab{
   width:24px;height:24px;flex:none;border-radius:7px;display:grid;place-items:center;
-  color:var(--text-faint);margin:-3px -3px 0 0;
+  color:var(--text-faint);margin:-3px 0 0 0;
 }
 .kebab:hover{background:var(--surface-3);color:var(--text-primary);}
 
 .krows{display:flex;flex-direction:column;gap:6px;}
 .krow{display:flex;align-items:center;gap:8px;min-width:0;}
 .krow dt{
-  display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-faint);
-  width:76px;flex:none;white-space:nowrap;
+  display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--text-faint);
+  width:76px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  letter-spacing:.01em;padding-right:4px;
 }
 .krow dd{min-width:0;flex:1;font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+/* the direction row carries a phrase, not a token: it gets the whole card width */
+.krow--wide{flex-direction:column;align-items:flex-start;gap:3px;}
+.krow--wide dt{width:auto;padding-right:0;}
+.krow--wide dd{width:100%;}
+.trend{font-size:11px;}
 .krow-note{font-size:11px;color:var(--text-secondary);padding-left:84px;margin-top:-3px;line-height:1.35;}
 
 .kcard-why{
@@ -325,7 +333,7 @@
 /* --- 11. Chips ----------------------------------------------------------- */
 .chip{
   display:inline-flex;align-items:center;gap:5px;border-radius:var(--radius-pill);
-  padding:3px 9px 3px 7px;font-size:11.5px;font-weight:600;line-height:1.4;white-space:nowrap;
+  padding:3px 8px 3px 6px;font-size:11px;font-weight:600;line-height:1.4;white-space:nowrap;
   background:var(--neutral-tint);border:var(--hair) solid var(--neutral-edge);color:var(--text-primary);
 }
 .chip--critical{background:var(--critical-fill);border-color:var(--critical-fill);color:var(--on-critical);}
@@ -337,6 +345,8 @@
 .chip--quiet{background:transparent;border-color:var(--border);color:var(--text-secondary);font-weight:500;}
 .chip--ghost{background:var(--surface-3);border-color:var(--border);color:var(--text-secondary);font-weight:500;}
 .chip--ask{background:var(--surface-3);border-color:var(--neutral-edge);color:var(--text-primary);}
+/* a case state, not an urgency tier: amber belongs to "Contact today" alone */
+.chip--neutral{background:var(--surface-3);border-color:var(--neutral-edge);color:var(--text-primary);}
 .chip--lg{font-size:12.5px;padding:5px 12px 5px 9px;}
 
 .conf{display:inline-flex;align-items:center;gap:6px;}
@@ -352,7 +362,7 @@
 
 /* --- 12. Kebab popup ----------------------------------------------------- */
 .popmenu{
-  position:fixed;z-index:160;min-width:212px;background:var(--surface-1);
+  position:fixed;z-index:160;min-width:212px;max-width:270px;background:var(--surface-1);
   border:var(--hair) solid var(--border);border-radius:11px;box-shadow:var(--shadow-pop);
   padding:5px;display:flex;flex-direction:column;
 }
@@ -367,6 +377,7 @@
 .askgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:14px;align-items:start;}
 .ask-addr{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-primary);}
 .ask-sec{border-top:var(--hair) solid var(--rule);padding-top:11px;display:flex;flex-direction:column;gap:8px;}
+.ask>.ask-sec:first-child{border-top:0;padding-top:0;}
 .did{display:flex;flex-direction:column;gap:6px;}
 .did-row{display:flex;gap:7px;align-items:flex-start;font-size:11.5px;line-height:1.45;color:var(--text-secondary);}
 .did-row .ico{color:var(--good);margin-top:2px;}
@@ -425,7 +436,7 @@
 .blockbars{display:flex;gap:2px;height:9px;border-radius:5px;overflow:hidden;background:var(--surface-3);}
 .blockbars i{display:block;border-radius:2px;min-width:2px;}
 .seg-critical{background:var(--critical-fill);}
-.seg-high{background:var(--warning);opacity:.8;}
+.seg-high{background:var(--warning-bar);}
 .seg-medium{background:var(--axis);}
 .seg-low{background:var(--gridline);}
 .seg-none{background:var(--surface-3);box-shadow:inset 0 0 0 1px var(--gridline);}
@@ -478,15 +489,20 @@
 .logrow{display:flex;gap:9px;padding:8px 0;border-top:var(--hair) solid var(--rule);font-size:11.5px;align-items:flex-start;}
 .logrow:first-child{border-top:0;}
 .logrow .logtime{color:var(--text-faint);white-space:nowrap;min-width:72px;}
+.logrow--stat .logtime{min-width:26px;text-align:right;font-weight:700;color:var(--text-primary);
+  font-size:13px;font-variant-numeric:tabular-nums;}
+.stop-unit{font-size:11.5px;color:var(--text-primary);font-weight:600;}
 
 /* --- 15. Sheet ----------------------------------------------------------- */
 .sheet{
   position:fixed;inset:0;z-index:100;background:rgba(14,14,20,.45);
-  display:flex;justify-content:flex-end;overflow:auto;padding:0;
+  /* align-items must not stretch: a stretched item is clamped to the viewport
+     height and its content then spills outside its own background. */
+  display:flex;justify-content:flex-end;align-items:flex-start;overflow:auto;padding:0;
 }
 .sheet[hidden]{display:none;}
 .sheet-card{
-  background:var(--surface-1);width:min(760px,100%);min-height:100%;
+  background:var(--surface-1);width:min(760px,100%);min-height:100vh;
   border-left:var(--hair) solid var(--border);display:flex;flex-direction:column;
 }
 .sheet-head{
@@ -558,9 +574,9 @@
 
 /* --- 18. Responsive ------------------------------------------------------ */
 @media (max-width:1180px){
-  .metrics{grid-template-columns:repeat(3,minmax(0,1fr));}
-  .metric:nth-child(4){border-left:0;}
-  .metric:nth-child(n+4){border-top:var(--hair) solid var(--rule);}
+  .metrics{grid-template-columns:repeat(4,minmax(0,1fr));}
+  .metric:nth-child(5){border-left:0;}
+  .metric:nth-child(n+5){border-top:var(--hair) solid var(--rule);}
 }
 @media (max-width:1040px){
   .board{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-columns:auto;overflow-x:visible;}
@@ -569,6 +585,8 @@
 }
 @media (max-width:720px){
   .metrics{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .metric:nth-child(odd){border-left:0;}
+  .metric:nth-child(n+3){border-top:var(--hair) solid var(--rule);}
   .board,.board--pipeline{grid-template-columns:minmax(0,1fr);}
 }
 

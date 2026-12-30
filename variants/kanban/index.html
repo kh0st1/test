@@ -49,7 +49,7 @@
         </label>
         <button class="pill" id="unreadBtn" type="button" aria-pressed="false">
           <svg class="ico ico--sm" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 7.3v3.4M8 5.1v.1"/></svg>
-          Not yet reviewed
+          Not yet reviewed<span class="tab-count num" id="unreadCount"></span>
         </button>
         <button class="pill pill--accent" id="logBtn" type="button">
           <svg class="ico ico--sm" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.4v9.2M3.4 8h9.2"/></svg>
@@ -256,7 +256,7 @@ function caseBit(s){
 const stateChips = s => [
   s.agentRequest && !decisions.has(String(s.id)) ? `<span class="chip chip--ask">${ic('check','ico--sm')}Needs your decision</span>` : '',
   decisions.has(String(s.id)) ? `<span class="chip chip--ghost">${ic('check','ico--sm')}You answered</span>` : '',
-  s.agentCase && s.agentCase.outcome === 'stalled' ? `<span class="chip chip--high">${ic('clock','ico--sm')}Case stalled</span>` : '',
+  s.agentCase && s.agentCase.outcome === 'stalled' ? `<span class="chip chip--neutral">${ic('clock','ico--sm')}Case stalled</span>` : '',
   s.agentCase && s.agentCase.outcome === 'succeeded' ? `<span class="chip chip--good">${ic('check','ico--sm')}Case closed well</span>` : '',
   s.dataStale ? `<span class="chip chip--quiet is-stale">${ic('info','ico--sm')}Data stale</span>` : '',
   dissent.has(String(s.id)) ? `<span class="chip chip--ghost">${ic('flag','ico--sm')}You disagreed</span>` : '',
@@ -279,8 +279,8 @@ function card(s){
       <div class="krow"><dt>${ic('flag','ico--sm')}Urgency</dt><dd>${urgChip(s)}</dd></div>
       <div class="krow"><dt>${ic('shield','ico--sm')}Confidence</dt><dd>${confBit(s)}</dd></div>
       ${s.confidenceLimiter ? `<p class="krow-note">${esc(s.confidenceLimiter)}</p>` : ''}
-      <div class="krow"><dt>${ic('spark','ico--sm')}This month</dt><dd>${trendBit(s.trend30, s.trendLabel30, s.weeksInTrend, '')}</dd></div>
-      <div class="krow"><dt>${ic('clock','ico--sm')}Last contact</dt><dd class="${h > 48 ? 'is-stale' : ''}" data-age="${esc(s.id)}">${esc(agoWords(h))}${logged ? ' <span class="faint">· logged by you</span>' : ''}</dd></div>
+      <div class="krow krow--wide"><dt>${ic('spark','ico--sm')}This month</dt><dd>${trendBit(s.trend30, s.trendLabel30, s.weeksInTrend, '')}</dd></div>
+      <div class="krow"><dt>${ic('clock','ico--sm')}Contact</dt><dd class="${h > 48 ? 'is-stale' : ''}" data-age="${esc(s.id)}">${esc(agoWords(h))}${logged ? ' <span class="faint">· logged by you</span>' : ''}</dd></div>
     </dl>
     <p class="kcard-why">${esc(s.reason)}</p>
     <div class="kcard-foot">${sourceStack(s)}</div>
@@ -362,10 +362,11 @@ function noteBox(s, d){
   return `<div class="notebox">
     <p class="prompt">What do you know that the system doesn't?</p>
     <p class="why">“${esc(P(s.name).p === 'her' ? 'Her' : P(s.name).p === 'his' ? 'His' : 'Their')} daughter is with ${esc(P(s.name).o)} on Tuesdays.”
-      “${Cap(P(s.name).s)} won't pick up the phone.” “The lift is out.” One line is enough.
+      “${Cap(P(s.name).s)} won't pick up the phone.” “The lift is out.” One line is enough — behaviour and circumstances only.
       This is the only record anywhere of what the sensors are blind to, and it is what the weekly scoring review reads.</p>
     <input type="text" maxlength="160" data-note="${esc(s.id)}" value="${esc(draft)}"
-      aria-label="What do you know that the system doesn't?" placeholder="Optional — one line, behaviour and circumstances only">
+      aria-label="What do you know that the system doesn't?"
+      placeholder="e.g. ${esc(P(s.name).p)} daughter visits on Tuesdays">
     <div class="ask-actions">
       <button type="button" class="btn btn--primary" data-savenote="${esc(s.id)}">Save this note</button>
       <button type="button" class="btn btn--link" data-skipnote="${esc(s.id)}">Not this time</button>
@@ -373,13 +374,16 @@ function noteBox(s, d){
   </div>`;
 }
 
-function askCard(s, withLink){
+function askCard(s, withLink, compact){
+  /* Inside the detail sheet the name, address and urgency chip are already in
+     the header a few lines above, so the card drops its own head rather than
+     saying all three twice. */
   return `<div class="ask" data-ask="${esc(s.id)}">
-    <div class="ask-head">${mono(s.name)}
+    ${compact ? '' : `<div class="ask-head">${mono(s.name)}
       <div style="min-width:0;flex:1">
         <p class="ask-name">${esc(s.name)}</p>
         <p class="ask-addr">${ic('pin','ico--sm')}<span>${esc(s.block)} <strong>${esc(s.unit)}</strong></span></p>
-      </div>${urgChip(s)}</div>
+      </div>${urgChip(s)}</div>`}
 
     ${agentDone(s)}
 
@@ -453,7 +457,7 @@ function viewPipeline(){
           <p class="kcard-sub" style="margin-top:-2px">${esc(s.agentCase.pathway)}</p>
           <div class="kcard-foot" style="border-top:0;padding-top:0;gap:5px">${urgChip(s)}</div>
           <div class="kcard-foot" style="gap:5px">${st
-            ? `<span class="chip chip--high">${ic('clock','ico--sm')}Stalled</span>`
+            ? `<span class="chip chip--neutral">${ic('clock','ico--sm')}Stalled</span>`
             : s.agentCase.outcome === 'succeeded' ? `<span class="chip chip--good">${ic('check','ico--sm')}Closed well</span>`
             : `<span class="chip chip--quiet">Moving</span>`}</div>
           <p class="kcard-why" style="font-size:11px">${esc(s.agentCase.lastStep)}</p>
@@ -464,7 +468,8 @@ function viewPipeline(){
   <p class="foot-note">Left to right is the only route a case takes: the agent moves it as far as it is allowed, and stops where a person is needed.
     <strong>A card that has not moved for days is the thing to look at</strong>, whatever column it sits in — a stalled case at <em>Delivered</em>
     means help was arranged and never confirmed.
-    ${noCase.length ? `${noCase.length} ${noCase.length === 1 ? 'resident has' : 'residents have'} no open case: ${esc(noCase.map(s => s.name).join(', '))}.` : ''}</p>`;
+    ${noCase.length ? `${noCase.length} ${noCase.length === 1 ? 'resident has' : 'residents have'} no open case: ${esc(noCase.map(s => s.name).join(', '))}.` : ''}</p>
+  ${watchPanels()}`;
 }
 
 /* ================= VIEW 4 — visit round (NEW) ================= */
@@ -504,7 +509,7 @@ function viewRound(){
           <div class="stop-main">
             <div class="kcard-foot" style="border-top:0;padding-top:0;gap:7px">
               <button type="button" class="btn btn--link stop-name" data-open="${esc(s.id)}" style="height:auto;font-size:12.5px;font-weight:620">${esc(s.name)}</button>
-              ${urgChip(s)}<span class="faint">${esc(s.unit)}</span></div>
+              ${urgChip(s)}<span class="stop-unit">${esc(s.unit)}</span></div>
             <p class="stop-do">${roundDo(s)}</p>
             ${dev.map(d => `<p class="carry">${ic('wrench','ico--sm')}<span><strong>Take with you:</strong> ${esc(d.action)} <span class="faint">(${esc(d.node)} — ${esc(d.issue)})</span></span></p>`).join('')}
           </div></div>`;
@@ -519,8 +524,8 @@ function viewRound(){
 }
 
 /* ================= VIEW 5 — device health ================= */
-/* Maintenance is NOT clinical urgency (#14): these columns get amber and grey,
-   never red, so one red on the page keeps meaning one thing. */
+/* Maintenance is not a person's urgency (#14): these columns carry no status
+   colour at all, so the one red on this product keeps meaning one thing. */
 const DEVCOL = [
   { k:'critical', name:'Needs a trip today', cls:'' },
   { k:'degraded', name:'Fold into this week', cls:'' },
@@ -541,8 +546,7 @@ function viewDevices(){
           <div class="kcard-top">${ic('chip')}<h3 class="kcard-title">${esc(d.node)}</h3></div>
           <p class="kcard-sub" style="margin-top:-2px">${esc(d.nodeType)} · ${esc(d.seniorName)} · ${esc(d.unit)}</p>
           <div class="kcard-foot" style="border-top:0;padding-top:0;gap:5px">
-            <span class="chip chip--ghost">${ic(c.k === 'critical' ? 'bolt' : 'wrench','ico--sm')}${esc(c.name)}</span>
-            <span class="chip chip--ghost">Maintenance, not urgency</span></div>
+            <span class="chip chip--ghost">${ic(c.k === 'critical' ? 'bolt' : 'wrench','ico--sm')}${esc(c.name)}</span></div>
           <p class="kcard-why"><strong>${esc(d.issue)}</strong><br>${esc(d.diagnosis)}</p>
           ${sensorConditionChart({name:d.node, batteryPct:d.batteryPct, rssi:d.rssi, lastSeenHours:hoursSince(d.lastSeen),
             uptimePct30d:d.uptimePct30d, batterySeries:d.batterySeries, lastSeen:d.lastSeen})}
@@ -552,7 +556,8 @@ function viewDevices(){
   }).join('')}</div>
   <p class="foot-note">A faulty sensor never raises a resident's urgency — it lowers confidence and opens a maintenance job.
     Where one node reports no activity and another reports movement, we treat the sensor as broken, not the resident.
-    Nothing on this board is coloured red: the one red on this product means a person needs someone today.</p>`;
+    Nothing on this board is coloured red: the one red on this product means a person needs someone today.
+    Uptime is measured at the gateway, not at the node, so a node's uptime reads “—”: that dash means no figure exists, never zero.</p>`;
 }
 
 /* ================= VIEW 6 — blocks & gateways ================= */
@@ -587,88 +592,45 @@ function viewBlocks(){
     Counts here cover everyone enrolled; only the residents with sensors fitted appear on the triage board, and the gap is stated above.</p>`;
 }
 
-/* ================= VIEW 7 — shift & load (NEW) ================= */
-function viewShift(){
-  const unreviewed = SENIORS.filter(s => URG[s.urgency].rank >= 1 && !acks.has(String(s.id)));
-  const pending    = SENIORS.filter(s => s.agentRequest && !decisions.has(String(s.id)));
-  const stalled    = SENIORS.filter(s => s.agentCase && s.agentCase.outcome === 'stalled');
-  const improving  = SENIORS.filter(s => s.trend30 > 0 || s.trendAll > 0);
-  const total = SENIORS.length;
-  const pyramid = [
-    { k:'critical', target:5 }, { k:'high', target:15 }, { k:'medium', target:30 }, { k:'low', target:50 }
-  ].map(r => { const n = SENIORS.filter(s => s.urgency === r.k).length; return {...r, n, pct: Math.round(n/total*100)}; });
-  const critPct = pyramid[0].pct;
-  const load = META.alertLoadToday, typ = META.alertLoad14dAvg, ceiling = 150;
-  const maxLoad = Math.max(load, typ, 12);
+/* ================= watch panels — folded onto Case pipeline =================
+   Alert load moved to the metric strip, and the priority-distribution check to
+   the board's own footnote, because that is what the board IS. What remains is
+   the pair that belongs beside open cases: what this operator has done, and who
+   is getting better (#41 feedback, #54 improvement reported as prominently as
+   decline). Seven flat destinations was one past what a tab strip carries. */
+function watchPanels(){
+  const improving = SENIORS.filter(s => s.trend30 > 0 || s.trendAll > 0);
   const events = [
-    ...[...decisions.entries()].map(([id,d]) => ({ at:d.at, what:`Answered the agent for ${esc(SENIORS.find(s=>String(s.id)===id)?.name)}: <strong>${esc(d.choice)}</strong>${
-      d.note ? ` — <em>“${esc(d.note)}”</em>` : /^approve/i.test(d.choice) ? '' : ' <span class="faint">(no note left)</span>'}`, id, undo:!d.committed })),
-    ...contacts.map(c => ({ at:c.at, what:`Logged a contact with ${esc(c.name)} — ${esc(c.outcome)}${c.note ? ` <em>(${esc(c.note)})</em>` : ''}` })),
-    ...[...acks.entries()].filter(([id]) => !decisions.has(id)).map(([id,at]) => ({ at, what:`Opened the record for ${esc(SENIORS.find(s=>String(s.id)===id)?.name)}` })),
-    ...[...dissent.entries()].map(([id,at]) => ({ at, what:`Flagged disagreement with the ranking for ${esc(SENIORS.find(s=>String(s.id)===id)?.name)}` }))
+    ...[...decisions.entries()].map(([id,d]) => ({ at:d.at, id, undo:!d.committed,
+      what:`Answered the agent for ${esc(SENIORS.find(s=>String(s.id)===id)?.name)}: <strong>${esc(d.choice)}</strong>${
+        d.note ? ` \u2014 <em>\u201c${esc(d.note)}\u201d</em>` : /^approve/i.test(d.choice) ? '' : ' <span class="faint">(no note left)</span>'}` })),
+    ...contacts.map(c => ({ at:c.at, what:`Logged a contact with ${esc(c.name)} \u2014 ${esc(c.outcome)}${c.note ? ` <em>(${esc(c.note)})</em>` : ''}` })),
+    ...[...acks.entries()].filter(([id]) => !decisions.has(id)).map(([id,at]) =>
+      ({ at, what:`Opened the record for ${esc(SENIORS.find(s=>String(s.id)===id)?.name)}` })),
+    ...[...dissent.entries()].map(([id,at]) =>
+      ({ at, what:`Flagged disagreement with the ranking for ${esc(SENIORS.find(s=>String(s.id)===id)?.name)}` }))
   ].sort((a,b) => b.at - a.at);
 
-  return `<div class="cardgrid cardgrid--wide">
+  return `<div class="cardgrid cardgrid--wide" style="margin-top:16px">
     <section class="surf">
-      <div class="surf-head">${ic('gauge')}<h3>How noisy is today?</h3></div>
-      <div class="loadbar">
-        <div class="loadbar-row"><span>Today so far</span><span class="loadbar-track loadbar-track--now"><i style="width:${(load/maxLoad*100).toFixed(1)}%"></i></span><span class="num">${load}</span></div>
-        <div class="loadbar-row"><span class="muted">Typical day</span><span class="loadbar-track"><i style="width:${(typ/maxLoad*100).toFixed(1)}%"></i></span><span class="num muted">${typ}</span></div>
-      </div>
-      <p class="surf-sub">${load > typ
-        ? `A busier morning than usual — <strong>${load} alerts against a typical ${typ}</strong>, and still a long way under what one person can absorb.`
-        : `A quieter morning than usual — ${load} alerts against a typical ${typ}.`}
-        Published operator guidance puts roughly <strong>${ceiling} alerts a day</strong> at the ceiling for one person, and about 10 in 10 minutes as a flood.
-        A block-wide sensor outage is deliberately raised as <em>one</em> event here, never as fifty.</p>
-      <p class="surf-sub faint">Alert load is a budget the product is designed against, not a by-product of it. If this number climbs for a fortnight, the scoring is wrong, not the operator.</p>
-    </section>
-
-    <section class="surf">
-      <div class="surf-head">${ic('flag')}<h3>Does “dispatch now” still mean something?</h3></div>
-      <div class="pyr">${pyramid.map(r => `<div class="pyr-row">
-        <span>${esc(LABEL[r.k])}</span>
-        <span class="pyr-track"><i class="seg-${r.k}" style="width:${r.pct}%"></i></span>
-        <span class="pyr-target num">${r.n} · ${r.pct}% <span class="faint">(aim ${r.target}%)</span></span></div>`).join('')}</div>
-      <p class="surf-sub">${critPct <= 10
-        ? `<strong>Yes.</strong> ${pyramid[0].n} of ${total} ${pyramid[0].n === 1 ? 'resident is' : 'residents are'} at “${esc(LABEL.critical)}” — ${critPct}% of the monitored list. Red is still rare enough to mean something.`
-        : `<strong>Watch this.</strong> ${critPct}% of the list is at “${esc(LABEL.critical)}”. When a third of a queue is red, red stops being read.`}
-        A healthy queue is a pyramid, not a block of colour.</p>
-    </section>
-
-    <section class="surf">
-      <div class="surf-head">${ic('check')}<h3>Still open</h3></div>
-      <div class="loglist">
-        <div class="logrow"><span class="logtime num">${unreviewed.length}</span><span>${unreviewed.length === 1 ? 'resident needing something has' : 'residents needing something have'} not been opened by anyone this watch
-          ${unreviewed.length ? `<span class="faint">— ${esc(unreviewed.slice(0,4).map(s => s.name).join(', '))}${unreviewed.length > 4 ? '…' : ''}</span>` : ''}</span></div>
-        <div class="logrow"><span class="logtime num">${pending.length}</span><span>${pending.length === 1 ? 'request is' : 'requests are'} waiting on your decision — the agent cannot move those cases alone
-          <button type="button" class="btn btn--link" data-goto="asks">Go there</button></span></div>
-        <div class="logrow"><span class="logtime num">${stalled.length}</span><span>${stalled.length === 1 ? 'case has' : 'cases have'} stopped moving
-          ${stalled.length ? `<span class="faint">— ${esc(stalled.map(s => `${s.name} at ${s.agentCase.stage}`).join('; '))}</span>` : ''}
-          <button type="button" class="btn btn--link" data-goto="pipeline">Go there</button></span></div>
-        <div class="logrow"><span class="logtime num">${DEVICES.length}</span><span>${DEVICES.length === 1 ? 'sensor needs' : 'sensors need'} servicing — maintenance, not urgency
-          <button type="button" class="btn btn--link" data-goto="devices">Go there</button></span></div>
-      </div>
+      <div class="surf-head">${ic('note')}<h3>What you have done this watch</h3></div>
+      ${events.length ? `<div class="loglist">${events.map(e => `<div class="logrow">
+        <span class="logtime">${esc(agoWords((Date.now()-e.at)/36e5))}</span>
+        <span>${e.what}${e.undo ? ` <button type="button" class="btn btn--link" data-undo="${esc(e.id)}"><span>Undo</span></button>` : ''}</span></div>`).join('')}</div>`
+        : `<p class="surf-sub">Nothing recorded yet this watch. Decisions, contacts logged and records you open appear here, newest first, so a handover takes one screen.</p>`}
+      <p class="surf-sub faint">The notes attached to a change or a decline are the most valuable line in here: they are the only evidence anyone will ever have
+        of what the sensors are blind to, and the only honest measure of whether the ranking is any good.
+        Nothing on this page leaves the browser; a real build posts each line to the case record.</p>
     </section>
 
     <section class="surf">
       <div class="surf-head">${ic('up')}<h3>Getting better</h3></div>
       ${improving.length ? `<div class="loglist">${improving.map(s => `<div class="logrow">
         ${mono(s.name, true)}${miniTrend(s.declineIndex, { higherIsWorse:true, width:52, height:16 })}
-        <span><strong>${esc(s.name)}</strong> — ${esc(s.trendLabel30)} this month, ${esc(s.trendLabelAll)} to date.
+        <span><strong>${esc(s.name)}</strong> \u2014 ${esc(s.trendLabel30)} this month, ${esc(s.trendLabelAll)} to date.
         ${s.agentCase && s.agentCase.outcome === 'succeeded' ? `${Cap(P(s.name).p)} ${esc(s.agentCase.pathway.toLowerCase())} case closed well.` : ''}</span></div>`).join('')}</div>`
         : `<p class="surf-sub">Nobody is improving this month. That is itself worth saying out loud rather than leaving blank.</p>`}
       <p class="surf-sub faint">Improvement is reported as prominently as decline on purpose. A screen that only ever shows bad news is one an operator stops reading.</p>
-    </section>
-
-    <section class="surf">
-      <div class="surf-head">${ic('note')}<h3>What you have done this watch</h3></div>
-      ${events.length ? `<div class="loglist">${events.map(e => `<div class="logrow">
-        <span class="logtime">${esc(agoWords((Date.now()-e.at)/36e5))}</span>
-        <span>${e.what}${e.undo ? ` <button type="button" class="btn btn--link" data-undo="${esc(e.id)}"><span>Undo</span></button>` : ''}</span></div>`).join('')}</div>`
-        : `<p class="surf-sub">Nothing recorded yet this watch. Decisions, contacts logged and records you mark as reviewed appear here, newest first, so a handover takes one screen.</p>`}
-      <p class="surf-sub faint">The notes attached to a change or a decline are the most valuable line in here: they are the only evidence anyone will ever have
-        of what the sensors are blind to, and the only honest measure of whether the ranking is any good.
-        Nothing on this page leaves the browser; a real build posts each line to the case record.</p>
     </section>
   </div>`;
 }
@@ -699,7 +661,7 @@ function openSheet(id, opener){
       <p class="surf-sub">Last contact with ${esc(p.o)} was <strong class="${lastContactH(s) > 48 ? 'is-stale' : ''}">${esc(agoWords(lastContactH(s)))}</strong>.
         ${s.dataStale ? 'Some of this flat\u2019s readings are stale — treat the figures below as older than they look.' : ''}</p>
 
-      ${s.agentRequest && !decisions.has(String(s.id)) ? askCard(s, false) : ''}
+      ${s.agentRequest && !decisions.has(String(s.id)) ? askCard(s, false, true) : ''}
       ${s.agentRequest && decisions.has(String(s.id)) ? `<p class="surf-sub">Your decision: <strong>${esc(decisions.get(String(s.id)).choice)}</strong>${
         decisions.get(String(s.id)).note ? ` — your note: “${esc(decisions.get(String(s.id)).note)}”` : ''}</p>` : ''}
 
@@ -778,7 +740,7 @@ function openModal(){
       <select id="mSel">${[...SENIORS].sort(byConf).map(s => `<option value="${esc(s.id)}"${String(s.id) === String(draft.id) ? ' selected' : ''}>${esc(s.name)} — ${esc(s.unit)}</option>`).join('')}</select></label>
     <div class="field">What happened
       <div class="seg">${OUTCOMES.map(o => `<button type="button" class="btn" data-outcome="${esc(o)}" aria-pressed="${o === draft.outcome}">${esc(o)}</button>`).join('')}</div></div>
-    <label class="field">Note <span class="faint">(optional — behaviour and plans only, nothing medical)</span>
+    <label class="field">Note <span class="faint">(optional — what happened and what was agreed)</span>
       <input id="mNote" type="text" maxlength="120" placeholder="e.g. asked to be called back after lunch" value="${esc(draft.note)}"></label>
     <div class="ask-actions" style="justify-content:flex-end">
       <button type="button" class="btn" id="mCancel">Cancel</button>
@@ -852,9 +814,8 @@ const VIEWS = [
   { id:'asks',     icon:'check',  label:'Awaiting your decision', title:'Awaiting your decision', sub:'The agent proposes; a person decides. Nothing reaches a partner organisation without an answer here.' },
   { id:'pipeline', icon:'flow',   label:'Case pipeline',   title:'Case pipeline',          sub:'Every open case by the stage it has reached — and where cases stop moving.' },
   { id:'round',    icon:'pin',    label:'Visit round',     title:"Today's visit round",    sub:'The calls to make, grouped by block, with the kit to carry and the access notes.' },
-  { id:'devices',  icon:'chip',   label:'Device health',   title:'Device health',          sub:'Sensors needing a hand. Maintenance work, kept out of the clinical queue on purpose.' },
-  { id:'blocks',   icon:'blocks', label:'Blocks & gateways', title:'Blocks & gateways',    sub:'Where to send a team, and whether the radio in that block can be trusted.' },
-  { id:'shift',    icon:'gauge',  label:'Shift & load',    title:'Shift & load',           sub:'How noisy today is, whether the priorities still mean anything, and what you have done.' }
+  { id:'devices',  icon:'chip',   label:'Device health',   title:'Device health',          sub:'Sensors needing a hand. Maintenance work, kept out of the resident queue on purpose.' },
+  { id:'blocks',   icon:'blocks', label:'Blocks & gateways', title:'Blocks & gateways',    sub:'Where to send a team, and whether the radio in that block can be trusted.' }
 ];
 function counts(){
   const c = {};
@@ -864,8 +825,8 @@ function counts(){
   c.round = SENIORS.filter(s => URG[s.urgency].rank >= 2).length;
   c.devices = DEVICES.length;
   c.blocks = BLOCKS.length;
-  c.shift = null;
   c.critical = SENIORS.filter(s => s.urgency === 'critical').length;
+  c.unreviewed = SENIORS.filter(s => URG[s.urgency].rank >= 1 && !acks.has(String(s.id))).length;
   return c;
 }
 $('#railBtns').innerHTML = VIEWS.map(v => `<button class="rail-btn" type="button" role="tab" data-view="${v.id}"
@@ -893,7 +854,9 @@ function renderMetrics(){
     { ico:'flag',     cls:'i-quiet',    lab:LABEL.medium,    val:SENIORS.filter(s => s.urgency==='medium').length,   note:'Fits into the week' },
     { ico:'check',    cls:'i-quiet',    lab:'Your decision', val:c.asks,        note:'The agent cannot move alone' },
     { ico:'up',       cls:'i-good',     lab:'Improving',     val:improving,     note:`${declining} declining this month` },
-    { ico:'wrench',   cls:'i-quiet',    lab:'Sensors',       val:DEVICES.length, note:'Maintenance, not urgency' }
+    { ico:'wrench',   cls:'i-quiet',    lab:'Sensors',       val:DEVICES.length, note:'Maintenance, not urgency' },
+    { ico:'gauge',    cls:'i-quiet',    lab:'Alerts today',  val:META.alertLoadToday,
+      note:`vs ${META.alertLoad14dAvg} on a typical day` }
   ];
   $('#metrics').innerHTML = m.map(x => `<div class="metric">
     <div class="metric-top"><span class="${x.cls}" style="display:flex">${ic(x.ico,'ico--sm')}</span><span>${esc(x.lab)}</span></div>
@@ -917,17 +880,28 @@ function renderNav(){
     el.hidden = !v; if (v) el.textContent = v;
     el.classList.toggle('rail-count--critical', k === 'board');
   });
+  const uc = $('#unreadCount');
+  uc.hidden = !c.unreviewed; if (c.unreviewed) uc.textContent = c.unreviewed;
   const v = VIEWS.find(x => x.id === state.tab);
   $('#viewTitle').textContent = v.title;
   $('#viewSub').textContent = v.sub;
   $('#panel').setAttribute('aria-labelledby', `tab-${v.id}`);
 }
-const FOOT = {
-  board: `Ordered by urgency, then confidence. <strong>Urgency is time-criticality, not severity</strong> — someone at “${LABEL.medium}” may be less well than someone at “${LABEL.high}”, but has longer before it matters. Every score is measured against that resident's own 28-day baseline, never a population average. Confidence says how far to trust the card, not how unwell anyone is. <strong>All figures here are synthetic demonstration data.</strong>`,
+function pyramidLine(){
+  const n = SENIORS.filter(s => s.urgency === 'critical').length, total = SENIORS.length;
+  const pct = Math.round(n / total * 100);
+  return pct <= 10
+    ? `<strong>${n} of the ${total} monitored residents ${n === 1 ? 'is' : 'are'} at “${esc(LABEL.critical)}”</strong> — ${pct}% of the list, so red is still rare enough to mean something. A healthy queue is a pyramid, not a block of colour.`
+    : `<strong>${pct}% of the list is at “${esc(LABEL.critical)}.”</strong> When a third of a queue is red, red stops being read. A healthy queue is a pyramid, not a block of colour.`;
+}
+const FOOT = () => ({
+  board: `Ordered by urgency, then confidence. <strong>Urgency is time-criticality, not severity</strong> — someone at “${LABEL.medium}” may be less well than someone at “${LABEL.high}”, but has longer before it matters. Every score is measured against that resident's own 28-day baseline, never a population average. Confidence says how far to trust the card, not how unwell anyone is. ${pyramidLine()}
+    Alert load is a designed budget, not a by-product: published operator guidance puts roughly 150 alerts a day at the ceiling for one person and about 10 in 10 minutes as a flood, and a block-wide sensor outage is deliberately raised here as <em>one</em> event, never as fifty.
+    Counts cover the ${SENIORS.length} residents with sensors fitted, out of ${META.enrolled.toLocaleString()} enrolled across ${esc(META.subRegion)}.
+    <strong>All figures here are synthetic demonstration data.</strong>`,
   asks: `The agent proposes; a person decides. Every answer is reversible for ten seconds and nothing is sent to a partner organisation from this page. Disagreeing with the agent should cost you one click — that is the point of the decline option sitting beside the approval.`,
-  pipeline: '', round: '', devices: '', blocks: '',
-  shift: `Counts cover the ${SENIORS.length} residents with sensors fitted, out of ${META.enrolled.toLocaleString()} enrolled across ${esc(META.subRegion)}. The alert-load ceilings quoted are the published process-control figures, transferred by analogy; they are a design budget, not a measured property of this product.`
-};
+  pipeline: '', round: '', devices: '', blocks: ''
+});
 
 function harvestNotes(){
   document.querySelectorAll('[data-note]').forEach(i => noteDrafts.set(i.dataset.note, i.value));
@@ -943,10 +917,10 @@ function render(){
     : state.tab === 'pipeline' ? viewPipeline()
     : state.tab === 'round'    ? viewRound()
     : state.tab === 'devices'  ? viewDevices()
-    : state.tab === 'blocks'   ? viewBlocks()
-    :                            viewShift();
-  $('#footNote').innerHTML = FOOT[state.tab] || '';
-  $('#footNote').hidden = !FOOT[state.tab];
+    :                            viewBlocks();
+  const foot = FOOT()[state.tab] || '';
+  $('#footNote').innerHTML = foot;
+  $('#footNote').hidden = !foot;
 
   $('#panel').querySelectorAll('.kcard[data-id]').forEach(el => {
     const go = e => { if (e.target.closest('[data-menu]')) return; openSheet(el.dataset.id, el); };
@@ -982,7 +956,6 @@ document.addEventListener('click', e => {
     const d = decisions.get(kn.dataset.skipnote); if (d) d.noteOpen = false;
     noteDrafts.delete(kn.dataset.skipnote); render(); return; }
   const o = t.closest?.('[data-open]');    if (o){ e.stopPropagation(); openSheet(o.dataset.open, o); return; }
-  const g = t.closest?.('[data-goto]');    if (g){ e.stopPropagation(); go(g.dataset.goto); return; }
   const b = t.closest?.('[data-block]');   if (b){ e.stopPropagation(); state.block = b.dataset.block;
     $('#blockSel').value = b.dataset.block; go('board'); return; }
   const v = t.closest?.('[data-view]');    if (v){ go(v.dataset.view); return; }

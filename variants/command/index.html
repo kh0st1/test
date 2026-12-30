@@ -409,6 +409,7 @@ function viewBoard(){
   const axis = `<div class="board-axis">
     <div class="board-axis-head">Floor</div>
     ${FLOORS.map(f => `<div class="floor-tick num">${f}</div>`).join('')}
+    ${layers.gateways ? '<div class="board-axis-foot"></div>' : ''}
   </div>`;
 
   /* --- side rail: gauges + open cases with status pills --- */
@@ -472,7 +473,7 @@ function viewBoard(){
       <div class="card">
         <div class="card-head"><span class="card-title">Today's round</span><span class="topbar-spacer"></span>
           <span class="card-sub">by block, then floor</span></div>
-        <div class="card-body card-body--flush">${round}</div>
+        <div class="card-body card-body--flush scroll-cap">${round}</div>
       </div>
     </div>
 
@@ -554,7 +555,7 @@ function viewTriage(){
 /* ========================================================================
    VIEW 3 — Awaiting your decision
    ======================================================================== */
-function askBlock(s, withEvidenceLink){
+function askBlock(s, withEvidenceLink, compact){
   const blk = BLOCKS.find(b => b.name === s.block) || {};
   const p = pron(s);
   /* A — the work the agent has already finished. Newest four actions the agent,
@@ -567,11 +568,11 @@ function askBlock(s, withEvidenceLink){
   const note = pendingNote.get(String(s.id));
 
   return `<div class="agent-ask" data-id="${s.id}">
-    <div class="agent-ask-title">${esc(s.name)} ${badge(s)}</div>
+    ${compact ? '' : `<div class="agent-ask-title">${esc(s.name)} ${badge(s)}</div>
     <div class="ask-addr">${ico('pin',12)}<span class="mono">${esc(s.block)} ${esc(s.unit)}</span>
-      <span class="dim">· floor ${floorOf(s.unit) ?? '—'} · age ${s.age}</span></div>
+      <span class="dim">· floor ${floorOf(s.unit) ?? '—'} · age ${s.age}</span></div>`}
 
-    <p class="agent-ask-body" style="margin-top:12px"><strong>${esc(s.agentRequest.ask)}</strong></p>
+    <p class="agent-ask-body"${compact ? '' : ' style="margin-top:12px"'}><strong>${esc(s.agentRequest.ask)}</strong></p>
     <p class="muted" style="font-size:11.5px;margin-top:5px">${esc(s.agentRequest.rationale)}</p>
 
     <div class="ask-did">
@@ -616,10 +617,10 @@ function askBlock(s, withEvidenceLink){
         worth a sentence.</span>
       <textarea data-note="${s.id}" aria-label="What do you know that the system does not?" placeholder="e.g. Daughter visits every Tuesday — a call on Wednesday will land better.">${esc(note.text)}</textarea>
       <div class="ask-actions" style="margin-top:8px">
-        <button type="button" class="ask-btn ask-btn--primary" data-commit="${s.id}">Record ${esc(note.choice.split(/[—-]/)[0].trim().toLowerCase())}</button>
+        <button type="button" class="ask-btn ask-btn--primary" data-commit="${s.id}">Record this decision</button>
         <button type="button" class="ask-btn" data-cancel="${s.id}">Back</button>
       </div>
-    </div>` : `<p class="ask-sent">${ico('sign',12)} Approving signs this referral in the centre's name. Nothing reaches a partner organisation before you do.</p>`}
+    </div>` : `<p class="ask-sent">${ico('sign',12)} Approving signs this referral in the centre's name.</p>`}
   </div>`;
 }
 function viewAsks(){
@@ -692,7 +693,7 @@ function viewLog(){
         <span class="log-new">${newCount} new</span>
         <span class="dim">since yesterday morning · ${rows.length} entries shown · newest first</span>
       </p>
-      <div class="feed-scroll"><table class="dtable">
+      <div class="feed-scroll"><table class="dtable dtable--dense">
         <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Resident</th>
           <th scope="col">What happened</th><th scope="col">Outcome</th></tr></thead>
         <tbody>${rows.map(e => {
@@ -855,7 +856,7 @@ function viewDevices(){
       <tbody>${rows.map(d => `<tr class="row" data-id="${d.seniorId}" tabindex="0" aria-label="Open ${esc(d.seniorName)}">
         <td><div class="row-name">${esc(d.seniorName)}</div><div class="row-sub mono">${esc(d.unit)}</div></td>
         <td><div class="row-name" style="font-size:11.5px">${esc(d.node)}</div><div class="row-sub">${esc(d.nodeType)}</div></td>
-        <td><span class="sev sev--${esc(d.severity)}"><span class="badge-ico" aria-hidden="true">${d.severity==='critical'?'■':d.severity==='degraded'?'◐':'○'}</span>${esc(d.severity)}</span>
+        <td><span class="sev sev--${esc(d.severity)}"><span class="badge-ico" aria-hidden="true">${d.severity==='critical'?'■':d.severity==='degraded'?'◧':'□'}</span>${esc(d.severity)}</span>
             <div class="row-sub" style="max-width:190px">${esc(d.issue)}</div></td>
         <td class="cell-why" style="max-width:220px">${esc(d.diagnosis)}</td>
         <td style="min-width:190px">${sensorConditionChart({name:d.node, batteryPct:d.batteryPct, rssi:d.rssi, lastSeenHours:hoursSince(d.lastSeen), uptimePct30d:d.uptimePct30d, batterySeries:d.batterySeries, lastSeen:d.lastSeen})}</td>
@@ -923,7 +924,7 @@ function openSheet(id, opener){
     <div class="sheet-body">
       <p class="sheet-lede">${esc(s.reason)}</p>
 
-      ${s.agentRequest && !decisions.has(String(s.id)) ? `<div style="margin-top:14px">${askBlock(s, false)}</div>` : ''}
+      ${s.agentRequest && !decisions.has(String(s.id)) ? `<div style="margin-top:16px">${askBlock(s, false, true)}</div>` : ''}
       ${s.agentRequest && decisions.has(String(s.id)) ? (() => { const d = decisions.get(String(s.id));
         return `<div class="agent-ask is-decided" style="margin-top:14px">
           <p class="agent-ask-body"><strong>${esc(d.choice)}</strong> <span class="muted">— recorded by ${esc(META.operatorName)} ${esc(agoWords((Date.now()-d.at)/36e5))}</span></p>
@@ -942,7 +943,7 @@ function openSheet(id, opener){
       ${s.agentCase ? `<h3 class="sec-title">Case progress — ${esc(s.agentCase.pathway)}</h3>
       <div class="pipeline">${s.agentCase.stages.map((st,i) =>
         `<span class="pipe-step ${i < s.agentCase.stageIndex ? 'is-done' : i === s.agentCase.stageIndex ? 'is-now' : ''}">${esc(st)}</span>`).join('')}</div>
-      <p class="muted" style="margin-top:8px;font-size:11.5px">Opened ${esc(s.agentCase.opened)} · last step ${esc(s.agentCase.lastStep)}${s.agentCase.outcome ? ` · <strong>${esc(s.agentCase.outcome)}</strong>` : ''}</p>` : ''}
+      <p class="muted" style="margin-top:8px;font-size:11.5px">Opened ${esc(s.agentCase.opened)} · latest step — ${esc(s.agentCase.lastStep)}${s.agentCase.outcome ? ` · <strong>${esc(s.agentCase.outcome)}</strong>` : ''}</p>` : ''}
 
       <h3 class="sec-title">Overall direction — 90 days, with this month marked</h3>
       ${declineIndexChart(s.declineIndex, { higherIsWorse: true })}
